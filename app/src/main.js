@@ -1791,8 +1791,15 @@ function renderWorldBoss() {
   for (const pet of userPets) {
     const row = document.createElement("li");
     const details = document.createElement("span");
+    const raidStatus = pet.fainted
+      ? " · Fainted"
+      : state.defeated
+        ? " · Raid ended"
+        : pet.fighting
+          ? " · Fighting"
+          : " · Reserve";
     details.textContent =
-      `${pet.petName} · ${pet.rarity} · HP ${pet.currentHp}/${pet.maxHp} · ATK/hr ${pet.attack} / DEF ${pet.defense} · ${Number(pet.damage).toLocaleString()} dmg${pet.fainted ? " · Fainted" : ""}`;
+      `${pet.petName} · ${pet.rarity} · HP ${pet.currentHp}/${pet.maxHp} · ATK/hr ${pet.attack} / DEF ${pet.defense} · ${Number(pet.damage).toLocaleString()} dmg${raidStatus}`;
     row.append(details);
     if (pet.fainted) {
       const reviveButton = document.createElement("button");
@@ -1800,7 +1807,7 @@ function renderWorldBoss() {
       reviveButton.className = "inventory-action inventory-action--use";
       reviveButton.textContent = "Revive with pill";
       reviveButton.disabled =
-        state.defeated || state.joined || revivePills < 1 || !pet.ownedPetId;
+        revivePills < 1 || !pet.ownedPetId;
       reviveButton.addEventListener("click", () => {
         void reviveOwnedPet(pet.ownedPetId, reviveButton);
       });

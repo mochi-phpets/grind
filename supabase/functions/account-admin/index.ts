@@ -691,7 +691,6 @@ Deno.serve(async (request) => {
             "The World Boss raid has ended",
             "This pet has not joined the current World Boss raid",
             "This pet has not fainted",
-            "Your other World Boss pet must faint before reviving this one",
             "You need a Revive Pill to revive this pet",
             "Not enough crafting materials",
           ]);
@@ -709,6 +708,7 @@ Deno.serve(async (request) => {
         const participants: Array<{
           id: string;
           profile_id: string;
+          owned_pet_id: string;
           pet_name: string;
           pet_rarity: string;
           total_damage: number;
@@ -716,12 +716,13 @@ Deno.serve(async (request) => {
           max_hp: number;
           attack: number;
           defense: number;
+          is_fighting: boolean;
         }> = [];
         const participantPageSize = 500;
         for (let offset = 0; ; offset += participantPageSize) {
           const { data: participantPage, error: participantsError } = await adminClient
             .from("world_boss_fighters")
-            .select("id, profile_id, pet_name, pet_rarity, total_damage, current_hp, max_hp, attack, defense")
+            .select("id, profile_id, owned_pet_id, pet_name, pet_rarity, total_damage, current_hp, max_hp, attack, defense, is_fighting")
             .eq("week_start", weekStart)
             .order("total_damage", { ascending: false })
             .order("profile_id")
@@ -762,6 +763,9 @@ Deno.serve(async (request) => {
           defense: participant.defense,
           fainted: participant.current_hp === 0,
         }));
+        const fightingByPetId = new Map(
+          participants.map((participant) => [participant.owned_pet_id, participant.is_fighting]),
+        );
         const leaderboard = (
           Array.isArray(bossState.leaderboard) ? bossState.leaderboard : []
         ).map((entry) => {
@@ -778,7 +782,12 @@ Deno.serve(async (request) => {
           {
             ...bossState,
             nickname: nicknameByProfileId.get(user.userId) ?? null,
-            userPets: bossState.userPets ?? [],
+            userPets: Array.isArray(bossState.userPets)
+              ? (bossState.userPets as Array<Record<string, unknown>>).map((pet) => ({
+                  ...pet,
+                  fighting: fightingByPetId.get(String(pet.ownedPetId)) ?? false,
+                }))
+              : [],
             participants: allParticipants,
             leaderboard,
           },
