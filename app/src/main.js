@@ -293,7 +293,7 @@ const gameItemDefinitions = {
 
 const craftingRecipeDefinitions = [
   { id: "common_egg", name: "Common Egg", costs: "3 Egg Shells", requires: [["egg_shell", 3]], glyph: "🥚" },
-  { id: "referral_coin", name: "Referral Coin", costs: "1 Mochi Boss Coin + 500 Moon Crystals + 100 Cotton Bolls + 50 Driftwood + 50 Soft Leaves", requires: [["mochi_boss_coin", 1], ["moon_crystal", 500], ["cotton_boll", 100], ["driftwood", 50], ["soft_leaf", 50]], glyph: "🪙" },
+  { id: "referral_coin", name: "Referral Coin", costs: "1,000 Mochi Boss Coins + 500 Moon Crystals + 100 Cotton Bolls + 50 Driftwood + 50 Soft Leaves", requires: [["mochi_boss_coin", 1000], ["moon_crystal", 500], ["cotton_boll", 100], ["driftwood", 50], ["soft_leaf", 50]], glyph: "🪙" },
   { id: "basic_incubator", name: "Basic Incubator", costs: "2 Cotton Bolls + 1 Driftwood", requires: [["cotton_boll", 2], ["driftwood", 1]], glyph: "🧺" },
   { id: "cozy_incubator", name: "Cozy Incubator", costs: "3 Cotton Bolls + 2 Soft Leaves", requires: [["cotton_boll", 3], ["soft_leaf", 2]], glyph: "🪺" },
   { id: "advanced_incubator", name: "Advanced Incubator", costs: "3 Moon Crystals + 2 Cotton Bolls", requires: [["moon_crystal", 3], ["cotton_boll", 2]], glyph: "✨" },

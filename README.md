@@ -75,7 +75,7 @@ Then run `supabase/migrations/20261216190000_activate_joined_world_boss_fighters
 
 To set rank-based Mochi Boss Coin odds, run `supabase/migrations/20261216200000_world_boss_coin_rank_odds.sql` after the other World Boss migrations. It sets the chances to 30% for 1st, 15% for 2nd, and 10% for 3rd place.
 
-Run `supabase/migrations/20261216220000_add_referral_coin_crafting.sql` after the other crafting and combat item migrations. It adds a Craft recipe that consumes 1 Mochi Boss Coin, 500 Moon Crystals, 100 Cotton Bolls, 50 Driftwood, and 50 Soft Leaves to create 1 Referral Coin in Inventory. The new item is then redeemed normally to add 1 Referral Coin to the account balance.
+Run `supabase/migrations/20261216220000_add_referral_coin_crafting.sql` after the other crafting and combat item migrations. It adds a Craft recipe that consumes 1,000 Mochi Boss Coins, 500 Moon Crystals, 100 Cotton Bolls, 50 Driftwood, and 50 Soft Leaves to create 1 Referral Coin in Inventory. Then run `supabase/migrations/20261216230000_require_1000_boss_coins_for_referral_coin.sql` to update the existing crafting function. The new item remains in Inventory until redeemed to add 1 Referral Coin to the account balance.
 
 ## Game items, expeditions, and eggs
 

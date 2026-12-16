@@ -32,7 +32,7 @@ begin
       output_description := 'Crafted from three egg shells. Incubate it to hatch a random Common pet.';
     when 'referral_coin' then
       ingredient_types := array['mochi_boss_coin', 'moon_crystal', 'cotton_boll', 'driftwood', 'soft_leaf'];
-      ingredient_quantities := array[1, 500, 100, 50, 50];
+      ingredient_quantities := array[1000, 500, 100, 50, 50];
       output_type := 'referral_coin';
       output_name := 'Referral Coin';
       output_description := 'Claimed from crafting. Redeem it from Inventory to add 1 Referral Coin to your account balance.';
