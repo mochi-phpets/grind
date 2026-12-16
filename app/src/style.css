@@ -1510,6 +1510,16 @@ body.has-world-boss-announcement .page {
   box-shadow: 0 0 0 2px rgb(182 210 174 / 22%);
 }
 
+.pet-card--fainted {
+  border-color: #e6b7ad;
+  background: #fff8f6;
+}
+
+.pet-card-faint-status {
+  color: #a7534c;
+  font-weight: 800;
+}
+
 .pet-card-image {
   display: block;
   width: 100%;

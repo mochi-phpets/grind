@@ -700,7 +700,8 @@ function createOwnedPetCard(ownedPet, mergePartner = null) {
   if (!pet) return null;
 
   const card = document.createElement("article");
-  card.className = `pet-card${ownedPet.is_active ? " pet-card--active" : ""}`;
+  card.className = `pet-card owned-pet-card${ownedPet.is_active ? " pet-card--active" : ""}`;
+  card.dataset.ownedPetId = ownedPet.id;
   card.append(createPetImage(pet));
   const isExploring = activeExpedition?.owned_pet_id === ownedPet.id;
 
@@ -722,6 +723,10 @@ function createOwnedPetCard(ownedPet, mergePartner = null) {
   const description = document.createElement("p");
   description.className = "pet-card-description";
   description.textContent = `${isExploring ? "Exploring" : ownedPet.is_active ? "Active" : "Idle"} · ${formatPetRate(getEffectivePetRate(ownedPet))} points/hour · Affection ${ownedPet.affection ?? 0}/100`;
+  const faintedStatus = document.createElement("p");
+  faintedStatus.className = "pet-card-description pet-card-faint-status";
+  faintedStatus.textContent = "Fainted in the World Boss raid · not earning until revived.";
+  faintedStatus.hidden = true;
   if (level < 50) {
     const progress = document.createElement("div");
     progress.className = "pet-level-progress";
@@ -763,7 +768,7 @@ function createOwnedPetCard(ownedPet, mergePartner = null) {
   sellButton.disabled = isExploring;
   sellButton.addEventListener("click", () => void sellPet(ownedPet, sellButton));
 
-  card.append(name, levelDescription, description, activateButton, sellButton);
+  card.append(name, levelDescription, description, faintedStatus, activateButton, sellButton);
   if (mergePartner) {
     const mergeButton = document.createElement("button");
     mergeButton.className = "pet-card-button pet-card-button--merge";
@@ -773,6 +778,22 @@ function createOwnedPetCard(ownedPet, mergePartner = null) {
     card.append(mergeButton);
   }
   return card;
+}
+
+function updateOwnedPetFaintedStatus() {
+  const faintedPetIds = new Set(
+    worldBossState?.defeated
+      ? []
+      : (worldBossState?.userPets ?? [])
+        .filter((pet) => pet.fainted && pet.ownedPetId)
+        .map((pet) => pet.ownedPetId),
+  );
+  for (const card of document.querySelectorAll(".owned-pet-card")) {
+    const isFainted = faintedPetIds.has(card.dataset.ownedPetId);
+    card.classList.toggle("pet-card--fainted", isFainted);
+    const status = card.querySelector(".pet-card-faint-status");
+    if (status) status.hidden = !isFainted;
+  }
 }
 
 function updateShopPurchaseAvailability() {
@@ -936,7 +957,7 @@ async function loadOwnedPets() {
     idlePetsEmpty.hidden = idlePets.length > 0;
     activePetStatus.textContent = `${activePetCount}/6 pets active. Activate up to six; idle pets do not earn MochiPoints.`;
     petEarningsStatus.textContent = activePetCount > 0
-      ? "Active pets earn passively, including while you are away. Fractional points are saved."
+      ? "Active pets earn passively, including while you are away. Fainted pets pause earnings until revived."
       : "Activate pets to start passive MochiPoint earnings.";
     for (const ownedPet of activePets) {
       const card = createOwnedPetCard(ownedPet);
@@ -946,6 +967,7 @@ async function loadOwnedPets() {
       const card = createOwnedPetCard(ownedPet, mergePartners.get(ownedPet.id));
       if (card) idlePetsList.append(card);
     }
+    updateOwnedPetFaintedStatus();
     renderGameActivitySelectors();
     renderInventory();
     return true;
@@ -1408,6 +1430,7 @@ function renderWorldBoss() {
   worldBossPetSelect.replaceChildren();
 
   const state = worldBossState;
+  updateOwnedPetFaintedStatus();
   const availablePets = Array.isArray(state?.availablePets) ? state.availablePets : [];
   if (!availablePets.length) {
     const option = document.createElement("option");
