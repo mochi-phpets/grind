@@ -1349,7 +1349,7 @@ Deno.serve(async (request) => {
       const [membersResult, adminRecipientsResult] = await Promise.all([
         adminClient
           .from("profiles")
-          .select("id, email, status, points_balance, created_at")
+          .select("id, email, nickname, status, points_balance, created_at")
           .eq("role", "user")
           .order("created_at", { ascending: false })
           .limit(250),
@@ -1370,8 +1370,49 @@ Deno.serve(async (request) => {
         console.error("Administrator recipient list failed", adminRecipientsResult.error.code);
         return respond(500, { error: "Could not load administrator accounts." }, origin);
       }
+      const memberIds = (membersResult.data ?? []).map((member) => member.id);
+      const { data: referralRows, error: referralsError } = memberIds.length
+        ? await adminClient
+          .from("referrals")
+          .select("referred_id, inviter_id")
+          .in("referred_id", memberIds)
+        : { data: [], error: null };
+      if (referralsError) {
+        console.error("Member referrer lookup failed", referralsError.code);
+        return respond(500, { error: "Could not load member referrers." }, origin);
+      }
+      const referrerByMemberId = new Map(
+        (referralRows ?? []).map((referral) => [referral.referred_id, referral.inviter_id]),
+      );
+      const referrerIds = [...new Set(referrerByMemberId.values())];
+      const { data: referrers, error: referrersError } = referrerIds.length
+        ? await adminClient
+          .from("profiles")
+          .select("id, email, nickname")
+          .in("id", referrerIds)
+        : { data: [], error: null };
+      if (referrersError) {
+        console.error("Member referrer profile lookup failed", referrersError.code);
+        return respond(500, { error: "Could not load member referrer details." }, origin);
+      }
+      const referrerById = new Map(
+        (referrers ?? []).map((referrer) => [referrer.id, referrer]),
+      );
       const members = await Promise.all((membersResult.data ?? []).map(async (member) => {
-        if (member.status !== "pending") return { ...member, paymentProofUrl: null };
+        const referrerId = referrerByMemberId.get(member.id);
+        const referrer = referrerId ? referrerById.get(referrerId) : undefined;
+        const memberWithReferrer = {
+          ...member,
+          referrer: referrer
+            ? {
+              nickname: referrer.nickname,
+              email: referrer.email,
+            }
+            : null,
+        };
+        if (member.status !== "pending") {
+          return { ...memberWithReferrer, paymentProofUrl: null };
+        }
         const { data: proof, error: proofError } = await adminClient.storage
           .from("payment-proofs")
           .createSignedUrl(`${member.id}/proof`, 300);
@@ -1381,9 +1422,9 @@ Deno.serve(async (request) => {
           proofError.message !== "Object not found"
         ) {
           console.error("Payment proof lookup failed", proofError.message);
-          return { ...member, paymentProofError: true };
+          return { ...memberWithReferrer, paymentProofError: true };
         }
-        return { ...member, paymentProofUrl: proof?.signedUrl ?? null };
+        return { ...memberWithReferrer, paymentProofUrl: proof?.signedUrl ?? null };
       }));
       if (members.some((member) => "paymentProofError" in member)) {
         return respond(500, { error: "Could not load pending payment proofs." }, origin);

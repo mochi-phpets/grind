@@ -2701,6 +2701,13 @@ function createMemberCard(member) {
   email.className = "member-email";
   email.textContent = member.email;
 
+  const referrer = document.createElement("p");
+  referrer.className = "member-meta";
+  referrer.textContent = member.referrer
+    ? `Referred by: ${member.referrer.nickname || member.referrer.email}`
+    : "Referred by: None";
+  card.append(email, referrer);
+
   if (member.status === "pending") {
     if (member.paymentProofUrl) {
       const proofLink = document.createElement("a");
