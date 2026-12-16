@@ -1241,10 +1241,15 @@ button:disabled {
   font-size: 0.88rem;
   font-weight: 900;
   text-align: center;
+  white-space: pre-line;
 }
 
 body.has-world-boss-announcement .page {
   padding-top: 76px;
+}
+
+body.has-world-boss-victory .page {
+  padding-top: 136px;
 }
 
 .world-boss-art {
@@ -2435,6 +2440,10 @@ body.has-world-boss-announcement .page {
     padding-top: 100px;
   }
 
+  body.has-world-boss-victory .page {
+    padding-top: 160px;
+  }
+
   .auth-panel,
   .account-view,
   .account-tabs,
@@ -2621,6 +2630,10 @@ body.has-world-boss-announcement .page {
 @media (max-width: 380px) {
   body.has-world-boss-announcement .page {
     padding-top: 120px;
+  }
+
+  body.has-world-boss-victory .page {
+    padding-top: 188px;
   }
 
   .welcome-panel {
