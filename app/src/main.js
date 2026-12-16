@@ -727,6 +727,13 @@ function createOwnedPetCard(ownedPet, mergePartner = null) {
   faintedStatus.className = "pet-card-description pet-card-faint-status";
   faintedStatus.textContent = "Fainted in the World Boss raid · not earning until revived.";
   faintedStatus.hidden = true;
+  const reviveButton = document.createElement("button");
+  reviveButton.className = "pet-card-button pet-card-button--revive";
+  reviveButton.type = "button";
+  reviveButton.hidden = true;
+  reviveButton.addEventListener("click", () => {
+    void reviveOwnedPet(ownedPet.id, reviveButton);
+  });
   if (level < 50) {
     const progress = document.createElement("div");
     progress.className = "pet-level-progress";
@@ -768,7 +775,15 @@ function createOwnedPetCard(ownedPet, mergePartner = null) {
   sellButton.disabled = isExploring;
   sellButton.addEventListener("click", () => void sellPet(ownedPet, sellButton));
 
-  card.append(name, levelDescription, description, faintedStatus, activateButton, sellButton);
+  card.append(
+    name,
+    levelDescription,
+    description,
+    faintedStatus,
+    reviveButton,
+    activateButton,
+    sellButton,
+  );
   if (mergePartner) {
     const mergeButton = document.createElement("button");
     mergeButton.className = "pet-card-button pet-card-button--merge";
@@ -782,17 +797,24 @@ function createOwnedPetCard(ownedPet, mergePartner = null) {
 
 function updateOwnedPetFaintedStatus() {
   const faintedPetIds = new Set(
-    worldBossState?.defeated
-      ? []
-      : (worldBossState?.userPets ?? [])
-        .filter((pet) => pet.fainted && pet.ownedPetId)
-        .map((pet) => pet.ownedPetId),
+    (worldBossState?.userPets ?? [])
+      .filter((pet) => pet.fainted && pet.ownedPetId)
+      .map((pet) => pet.ownedPetId),
+  );
+  const revivePills = Number(
+    inventoryItems.find((item) => item.item_type === "revive_pill")?.quantity ?? 0,
   );
   for (const card of document.querySelectorAll(".owned-pet-card")) {
     const isFainted = faintedPetIds.has(card.dataset.ownedPetId);
     card.classList.toggle("pet-card--fainted", isFainted);
     const status = card.querySelector(".pet-card-faint-status");
     if (status) status.hidden = !isFainted;
+    const reviveButton = card.querySelector(".pet-card-button--revive");
+    if (reviveButton) {
+      reviveButton.hidden = !isFainted;
+      reviveButton.disabled = revivePills < 1;
+      reviveButton.textContent = revivePills > 0 ? "Revive with pill" : "Need a Revive Pill";
+    }
   }
 }
 
@@ -999,6 +1021,7 @@ async function loadInventory() {
       inventoryStatus.textContent = `${inventoryItems.length} item type(s) in your bag.`;
     }
     renderInventory();
+    updateOwnedPetFaintedStatus();
     renderWithdrawalBalances();
     renderCraftingRecipes();
     return true;
@@ -1538,7 +1561,7 @@ function renderWorldBoss() {
       reviveButton.disabled =
         state.defeated || state.joined || revivePills < 1 || !pet.ownedPetId;
       reviveButton.addEventListener("click", () => {
-        void reviveWorldBossPet(pet.ownedPetId, reviveButton);
+        void reviveOwnedPet(pet.ownedPetId, reviveButton);
       });
       row.append(reviveButton);
     }
@@ -1811,19 +1834,22 @@ async function joinWorldBoss() {
   }
 }
 
-async function reviveWorldBossPet(ownedPetId, button) {
+async function reviveOwnedPet(ownedPetId, button) {
   if (button.disabled || !ownedPetId) return;
   button.disabled = true;
   worldBossStatus.textContent = "Using a Revive Pill…";
+  petEarningsStatus.textContent = "Using a Revive Pill…";
   try {
     worldBossState = await invokeAccountAdmin({
       action: "use_world_boss_revive_pill",
       ownedPetId,
     });
-    await loadInventory();
+    await Promise.all([loadInventory(), loadOwnedPets()]);
     renderWorldBoss();
+    petEarningsStatus.textContent = "Your pet has been revived and can earn MochiPoints again.";
   } catch (error) {
     worldBossStatus.textContent = error.message;
+    petEarningsStatus.textContent = error.message;
     await loadWorldBoss();
   }
 }

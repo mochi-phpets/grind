@@ -1736,6 +1736,12 @@ body.has-world-boss-announcement .page {
   color: #7154a1;
 }
 
+.pet-card-button--revive {
+  border-color: #d9c9eb;
+  background: #f7f3ff;
+  color: #7154a1;
+}
+
 .admin-panel {
   margin-top: 27px;
   padding: 18px;
