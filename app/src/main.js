@@ -121,6 +121,8 @@ const carePetOption = document.querySelector("#care-pet-option");
 const carePetTarget = document.querySelector("#care-pet-target");
 const boostPetOption = document.querySelector("#boost-pet-option");
 const boostPetTarget = document.querySelector("#boost-pet-target");
+const itemPetOption = document.querySelector("#item-pet-option");
+const itemPetTarget = document.querySelector("#item-pet-target");
 const incubatorOption = document.querySelector("#incubator-option");
 const incubatorChoice = document.querySelector("#incubator-choice");
 const expeditionPetSelect = document.querySelector("#expedition-pet-select");
@@ -276,6 +278,15 @@ const gameItemDefinitions = {
   syringe_c: { category: "special", glyph: "💉" },
   syringe_d: { category: "special", glyph: "💉" },
   mochi_bun: { category: "special", glyph: "🥮" },
+  potion: { category: "special", glyph: "🧪" },
+  max_potion: { category: "special", glyph: "⚗️" },
+  mochi_candy: { category: "special", glyph: "🍬" },
+  mochi_large_candy: { category: "special", glyph: "🍭" },
+  damage_juice: { category: "special", glyph: "🧃" },
+  strengthening_juice: { category: "special", glyph: "💪" },
+  hp_juice: { category: "special", glyph: "❤️" },
+  forbidden_pill: { category: "special", glyph: "🔮" },
+  referral_coin: { category: "withdrawal", glyph: "🪙" },
 };
 
 const craftingRecipeDefinitions = [
@@ -318,6 +329,15 @@ const adminGrantableItems = [
   ["syringe_c", "Syringe (C)"],
   ["syringe_d", "Syringe (D)"],
   ["mochi_bun", "Mochi Bun"],
+  ["potion", "Potion"],
+  ["max_potion", "Max Potion"],
+  ["mochi_candy", "Mochi Candy"],
+  ["mochi_large_candy", "Mochi Large Candy"],
+  ["damage_juice", "Damage Juice"],
+  ["strengthening_juice", "Strengthening Juice"],
+  ["hp_juice", "HP Juice"],
+  ["forbidden_pill", "Forbidden Pill"],
+  ["referral_coin", "Referral Coin"],
 ];
 
 for (const [itemType, itemName] of adminGrantableItems) {
@@ -617,14 +637,24 @@ function getPetCombatStats(ownedPet) {
   const attackPoints = Number(ownedPet.attack_stat_points) || 0;
   const defensePoints = Number(ownedPet.defense_stat_points) || 0;
   const hpPoints = Number(ownedPet.hp_stat_points) || 0;
+  const attackJuiceActive = ownedPet.attack_juice_until &&
+    new Date(ownedPet.attack_juice_until) > new Date();
+  const defenseJuiceActive = ownedPet.defense_juice_until &&
+    new Date(ownedPet.defense_juice_until) > new Date();
+  const hpJuiceActive = ownedPet.hp_juice_until &&
+    new Date(ownedPet.hp_juice_until) > new Date();
   return {
     attack: Math.max(
       1,
       Math.floor(100 + Number(ownedPet.points_per_hour || 0) * 10000 + level * 50),
-    ) + attackPoints * 10,
-    defense: baseStats.defense + defensePoints,
-    maxHp: baseStats.hp + hpPoints * 10,
-    pointsAvailable: Math.max(0, level - 1 - attackPoints - defensePoints - hpPoints),
+    ) + attackPoints * 10 + (attackJuiceActive ? 100 : 0),
+    defense: baseStats.defense + defensePoints + (defenseJuiceActive ? 100 : 0),
+    maxHp: baseStats.hp + hpPoints * 10 + (hpJuiceActive ? 300 : 0),
+    pointsAvailable: Math.max(
+      0,
+      level - 1 + (Number(ownedPet.stat_point_bonus) || 0) -
+        attackPoints - defensePoints - hpPoints,
+    ),
   };
 }
 
@@ -1068,7 +1098,7 @@ async function loadOwnedPets() {
   try {
     const { data: ownedPets, error } = await supabase
       .from("owned_pets")
-      .select("id, is_active, purchased_at, rarity, points_per_hour, earnings_boost_until, affection, level, xp, attack_stat_points, defense_stat_points, hp_stat_points, pet_catalog(name, description, image_key, price_points)")
+      .select("id, is_active, purchased_at, rarity, points_per_hour, earnings_boost_until, affection, level, xp, attack_stat_points, defense_stat_points, hp_stat_points, stat_point_bonus, attack_juice_until, defense_juice_until, hp_juice_until, pet_catalog(name, description, image_key, price_points)")
       .eq("profile_id", signedInUserId)
       .order("purchased_at", { ascending: false });
     if (error) throw error;
@@ -1235,14 +1265,27 @@ function renderInventory() {
   };
   const isSyringe = Object.hasOwn(syringeRarities, itemType);
   const isMochiBun = itemType === "mochi_bun";
+  const combatItems = new Set([
+    "potion",
+    "max_potion",
+    "mochi_candy",
+    "mochi_large_candy",
+    "damage_juice",
+    "strengthening_juice",
+    "hp_juice",
+    "forbidden_pill",
+  ]);
+  const isCombatItem = combatItems.has(itemType);
+  const isReferralCoin = itemType === "referral_coin";
   const isGiftBox = itemType === "welcome_gift_box" ||
     itemType === "referred_common_gift_box";
   const isUsable = itemType === "referred_common_gift_box" ||
     itemType === "welcome_gift_box" || isCareItem || isDecorItem || isEgg || isSyringe ||
-    isMochiBun;
+    isMochiBun || isCombatItem || isReferralCoin;
   carePetOption.hidden = !isCareItem;
   incubatorOption.hidden = !isEgg;
   boostPetOption.hidden = !isMochiBun;
+  itemPetOption.hidden = !isCombatItem;
   inventoryUseButton.hidden = !isUsable;
   if (isEgg) {
     const availableIncubators = inventoryItems.filter((item) =>
@@ -1262,14 +1305,33 @@ function renderInventory() {
   }
   populateCarePetOptions();
   populateBoostPetOptions();
+  const itemTargetPets = populateItemPetOptions(itemType);
   inventoryUseButton.textContent = isEgg
     ? "Start incubation"
     : isGiftBox
       ? "Open gift box"
+      : isReferralCoin
+        ? "Redeem Referral Coin"
     : isSyringe
       ? `Hatch ${syringeRarities[itemType]} pet`
       : isMochiBun
         ? "Double earnings for 20 minutes"
+      : itemType === "potion"
+        ? "Heal 20% HP"
+      : itemType === "max_potion"
+        ? "Restore full HP"
+      : itemType === "mochi_candy"
+        ? "Add 1 level"
+      : itemType === "mochi_large_candy"
+        ? "Add 2 levels"
+      : itemType === "damage_juice"
+        ? "Boost damage for 1 hour"
+      : itemType === "strengthening_juice"
+        ? "Boost defense for 1 hour"
+      : itemType === "hp_juice"
+        ? "Boost HP for 1 hour"
+      : itemType === "forbidden_pill"
+        ? "Gain 10 stat points"
         : isCareItem
           ? "Care for pet"
           : isDecorItem
@@ -1282,7 +1344,8 @@ function renderInventory() {
     )) ||
     (isSyringe && !inventoryItems.some((item) => item.item_type === "common_egg")) ||
     (isMochiBun && !ownedPetCache.some((pet) => pet.is_active)) ||
-    (isCareItem && !ownedPetCache.some((pet) => Number(pet.affection ?? 0) < 100));
+    (isCareItem && !ownedPetCache.some((pet) => Number(pet.affection ?? 0) < 100)) ||
+    (isCombatItem && itemTargetPets.length === 0);
   inventoryDeleteButton.disabled = !selectedItem;
   for (const button of inventoryCategoryButtons) {
     const isActive = button.dataset.inventoryCategory === inventoryCategory;
@@ -1299,6 +1362,24 @@ function itemDescriptionForInventoryItem(item) {
   }
   if (item.item_type === "welcome_gift_box") {
     return "Open for 1 Common Egg, 1 A-rank Syringe, 10 Mochi Buns, 5 Moon Crystals, and 2 random Common pets.";
+  }
+  if (item.item_type === "referral_coin") {
+    return "Redeem to add one Referral Coin to your account balance. Use Referral Coins to buy Withdrawal Slips.";
+  }
+  if (item.item_type === "potion" || item.item_type === "max_potion") {
+    return "Heals a living pet that has joined this week's World Boss raid. It cannot revive a fainted pet.";
+  }
+  if (item.item_type === "damage_juice") {
+    return "Adds 100 World Boss damage per hour for one hour. If the pet has not joined yet, the boost is applied when it joins.";
+  }
+  if (item.item_type === "strengthening_juice" || item.item_type === "hp_juice") {
+    return "Adds a temporary World Boss combat bonus for one hour. If the pet has not joined yet, the boost is applied when it joins.";
+  }
+  if (item.item_type === "forbidden_pill") {
+    return "Permanently grants 10 unspent stat points to one pet.";
+  }
+  if (item.item_type === "mochi_candy" || item.item_type === "mochi_large_candy") {
+    return `Immediately adds ${item.item_type === "mochi_candy" ? "1" : "2"} level${item.item_type === "mochi_candy" ? "" : "s"} to one pet, up to level 50.`;
   }
   return item.description;
 }
@@ -1329,6 +1410,38 @@ function populateBoostPetOptions() {
   }
   if (pets.some((pet) => pet.id === previousPetId)) boostPetTarget.value = previousPetId;
   boostPetTarget.disabled = pets.length === 0;
+}
+
+function populateItemPetOptions(itemType) {
+  const previousPetId = itemPetTarget.value;
+  const raidPets = worldBossState?.userPets ?? [];
+  let pets = ownedPetCache;
+  if (itemType === "potion" || itemType === "max_potion") {
+    pets = ownedPetCache.filter((pet) => {
+      const fighter = raidPets.find((entry) => entry.ownedPetId === pet.id);
+      return fighter && !fighter.fainted &&
+        Number(fighter.currentHp) < Number(fighter.maxHp);
+    });
+  } else if (itemType === "mochi_candy") {
+    pets = ownedPetCache.filter((pet) => getPetLevel(pet.level) < 50);
+  } else if (itemType === "mochi_large_candy") {
+    pets = ownedPetCache.filter((pet) => getPetLevel(pet.level) < 50);
+  }
+  itemPetTarget.replaceChildren();
+  for (const pet of pets) {
+    const option = document.createElement("option");
+    option.value = pet.id;
+    option.textContent =
+      `${pet.pet_catalog?.name ?? "Mochipet"} · ${getRarityLabel(pet.rarity)} · Lv ${getPetLevel(pet.level)}`;
+    itemPetTarget.append(option);
+  }
+  if (pets.some((pet) => pet.id === previousPetId)) itemPetTarget.value = previousPetId;
+  itemPetOption.firstChild.textContent =
+    itemType === "potion" || itemType === "max_potion"
+      ? "Heal raid pet "
+      : "Use on pet ";
+  itemPetTarget.disabled = pets.length === 0;
+  return pets;
 }
 
 function renderCraftingRecipes() {
@@ -2143,6 +2256,71 @@ async function useSelectedInventoryItem() {
     await careForPet(item);
   } else if (item.item_type.startsWith("decor_")) {
     await equipDecor(item);
+  } else if (item.item_type === "referral_coin") {
+    await redeemReferralCoin();
+  } else if (
+    item.item_type === "potion" ||
+    item.item_type === "max_potion" ||
+    item.item_type === "mochi_candy" ||
+    item.item_type === "mochi_large_candy" ||
+    item.item_type === "damage_juice" ||
+    item.item_type === "strengthening_juice" ||
+    item.item_type === "hp_juice" ||
+    item.item_type === "forbidden_pill"
+  ) {
+    await useCombatItem(item);
+  }
+}
+
+async function useCombatItem(item) {
+  const ownedPetId = itemPetTarget.value;
+  const pet = ownedPetCache.find((entry) => entry.id === ownedPetId);
+  if (!pet) return;
+  inventoryUseButton.disabled = true;
+  inventoryStatus.textContent = `Using ${item.name} on ${pet.pet_catalog?.name ?? "your pet"}…`;
+  try {
+    const result = await invokeAccountAdmin({
+      action: "use_combat_item",
+      ownedPetId,
+      itemType: item.item_type,
+    });
+    const [inventoryLoaded, petsLoaded, worldBossLoaded] = await Promise.all([
+      loadInventory(),
+      loadOwnedPets(),
+      loadWorldBoss(),
+    ]);
+    const refreshed = inventoryLoaded && petsLoaded && worldBossLoaded;
+    inventoryStatus.textContent = refreshed
+      ? result.message
+      : `${result.message} Some details did not refresh; reload to check.`;
+  } catch (error) {
+    inventoryStatus.textContent = error.message;
+    await loadWorldBoss();
+    renderInventory();
+  } finally {
+    inventoryUseButton.disabled = false;
+    renderInventory();
+  }
+}
+
+async function redeemReferralCoin() {
+  inventoryUseButton.disabled = true;
+  inventoryStatus.textContent = "Redeeming Referral Coin…";
+  try {
+    const result = await invokeAccountAdmin({ action: "redeem_referral_coin" });
+    const [inventoryLoaded, balancesLoaded] = await Promise.all([
+      loadInventory(),
+      refreshWithdrawalBalances(),
+    ]);
+    inventoryStatus.textContent = inventoryLoaded && balancesLoaded
+      ? `Redeemed 1 Referral Coin. Your balance is now ${result.referralCoins}.`
+      : "Referral Coin redeemed. Reload to refresh your inventory and balance.";
+  } catch (error) {
+    inventoryStatus.textContent = error.message;
+    renderInventory();
+  } finally {
+    inventoryUseButton.disabled = false;
+    renderInventory();
   }
 }
 

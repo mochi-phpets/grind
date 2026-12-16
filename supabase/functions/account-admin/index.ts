@@ -35,6 +35,15 @@ const shopItemNames: Record<string, string> = {
   mochi_bun: "Mochi Bun",
   revive_pill: "Revive Pill",
   mochi_boss_coin: "Mochi Boss Coin",
+  potion: "Potion",
+  max_potion: "Max Potion",
+  mochi_candy: "Mochi Candy",
+  mochi_large_candy: "Mochi Large Candy",
+  damage_juice: "Damage Juice",
+  strengthening_juice: "Strengthening Juice",
+  hp_juice: "HP Juice",
+  forbidden_pill: "Forbidden Pill",
+  referral_coin: "Referral Coin",
 };
 const shopItemDescriptions: Record<string, string> = {
   referred_common_gift_box: "Random common pet when open",
@@ -64,6 +73,15 @@ const shopItemDescriptions: Record<string, string> = {
   mochi_bun: "Double one active pet's earnings for 20 minutes.",
   revive_pill: "Revives a fainted World Boss pet to full HP. Use it from the raid screen.",
   mochi_boss_coin: "A collectible reward earned from World Boss rankings.",
+  potion: "Restores 20% of a living World Boss pet's max HP.",
+  max_potion: "Restores a living World Boss pet to full HP.",
+  mochi_candy: "Immediately adds 1 level to a pet, up to level 50.",
+  mochi_large_candy: "Immediately adds 2 levels to a pet, up to level 50.",
+  damage_juice: "Adds 100 World Boss damage per hour for 1 hour.",
+  strengthening_juice: "Adds 100 World Boss Defense for 1 hour.",
+  hp_juice: "Adds 300 World Boss max HP for 1 hour.",
+  forbidden_pill: "Permanently grants 10 unspent stat points to a pet.",
+  referral_coin: "Redeem to add 1 Referral Coin to your account balance.",
 };
 
 const adminClient =
@@ -405,6 +423,8 @@ Deno.serve(async (request) => {
       action === "sell" ||
       action === "collect_earnings" ||
       action === "allocate_pet_stat" ||
+      action === "use_combat_item" ||
+      action === "redeem_referral_coin" ||
       action === "open_gift" ||
       action === "open_welcome_gift" ||
       action === "world_boss_state" ||
@@ -448,6 +468,60 @@ Deno.serve(async (request) => {
           if (message) return respond(400, { error: message }, origin);
           console.error("Pet stat allocation failed", error.code);
           return respond(500, { error: "Could not allocate the pet's stat point." }, origin);
+        }
+        return respond(200, data as Record<string, unknown>, origin);
+      }
+
+      if (action === "use_combat_item") {
+        const ownedPetId = input.ownedPetId;
+        const itemType = typeof input.itemType === "string" ? input.itemType : "";
+        const combatItems = new Set([
+          "potion",
+          "max_potion",
+          "mochi_candy",
+          "mochi_large_candy",
+          "damage_juice",
+          "strengthening_juice",
+          "hp_juice",
+          "forbidden_pill",
+        ]);
+        if (!isUuid(ownedPetId) || !combatItems.has(itemType)) {
+          return respond(400, { error: "Choose a pet and a valid item." }, origin);
+        }
+        const { data, error } = await adminClient.rpc("use_owned_pet_combat_item", {
+          p_user_id: user.userId,
+          p_owned_pet_id: ownedPetId,
+          p_item_type: itemType,
+        });
+        if (error) {
+          const message = petActionError(error, [
+            "Approved account required",
+            "Pet does not belong to this account",
+            "Not enough crafting materials",
+            "This pet has no damaged World Boss HP to heal",
+            "This pet is already at level 50",
+            "This pet has no World Boss fighter this week",
+          ]);
+          if (message) return respond(400, { error: message }, origin);
+          console.error("Pet combat item use failed", error.code);
+          return respond(500, { error: "Could not use that pet item." }, origin);
+        }
+        return respond(200, data as Record<string, unknown>, origin);
+      }
+
+      if (action === "redeem_referral_coin") {
+        const { data, error } = await adminClient.rpc("redeem_inventory_referral_coin", {
+          p_user_id: user.userId,
+        });
+        if (error) {
+          const message = petActionError(error, [
+            "Approved account required",
+            "Not enough crafting materials",
+            "Referral Coin balance limit reached",
+          ]);
+          if (message) return respond(400, { error: message }, origin);
+          console.error("Referral Coin redemption failed", error.code);
+          return respond(500, { error: "Could not redeem the Referral Coin." }, origin);
         }
         return respond(200, data as Record<string, unknown>, origin);
       }
@@ -1422,6 +1496,15 @@ Deno.serve(async (request) => {
         "syringe_c",
         "syringe_d",
         "mochi_bun",
+        "potion",
+        "max_potion",
+        "mochi_candy",
+        "mochi_large_candy",
+        "damage_juice",
+        "strengthening_juice",
+        "hp_juice",
+        "forbidden_pill",
+        "referral_coin",
       ]);
       if (!grantableItems.has(itemType)) {
         return respond(400, { error: "Choose an existing item type." }, origin);
@@ -1430,12 +1513,28 @@ Deno.serve(async (request) => {
         return respond(400, { error: "Grant quantity must be between 1 and 100." }, origin);
       }
 
-      const { data, error } = await adminClient.rpc("admin_grant_member_item", {
+      const newCombatItems = new Set([
+        "potion",
+        "max_potion",
+        "mochi_candy",
+        "mochi_large_candy",
+        "damage_juice",
+        "strengthening_juice",
+        "hp_juice",
+        "forbidden_pill",
+        "referral_coin",
+      ]);
+      const { data, error } = await adminClient.rpc(
+        newCombatItems.has(itemType)
+          ? "admin_grant_member_combat_item"
+          : "admin_grant_member_item",
+        {
         p_user_id: userId,
         p_item_type: itemType,
         p_quantity: quantity,
         p_admin_id: authorization.adminId,
-      });
+        },
+      );
       if (error) {
         const message = petActionError(error, [
           "Grant quantity must be between 1 and 100",
