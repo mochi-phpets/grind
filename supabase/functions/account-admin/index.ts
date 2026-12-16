@@ -5,16 +5,7 @@ const publicKey =
   Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 const allowedOrigins = new Set([
-  "https://mo-peph.github.io",
-  "https://mochi-pets.github.io",
-  "https://mope-ph.github.io",
-  "https://mopets-ph.github.io",
-  "https://mochi-petsph.github.io",
-  "https://mochipets-ph.github.io",
-  "http://localhost:5173",
-  "http://127.0.0.1:5173",
-  "http://localhost:4173",
-  "http://127.0.0.1:4173",
+  "https://mochiph-pets.github.io",
 ]);
 const shopItemNames: Record<string, string> = {
   referred_common_gift_box: "Referred Gift Box",
