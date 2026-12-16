@@ -71,6 +71,8 @@ After the pet stat points migration, run `supabase/migrations/20261216170000_com
 
 After the combat consumables migration, run `supabase/migrations/20261216180000_revive_reserve_fighters.sql`, then redeploy `account-admin`. Revive Pills can be used on a fainted raid pet at any time, including after the boss is defeated. While the raid is active, reviving switches the revived pet into the fight and keeps the previous living pet as a reserve; reserves automatically take over if the fighter faints, so only one pet per member fights at a time.
 
+Then run `supabase/migrations/20261216190000_activate_joined_world_boss_fighters.sql`. This marks newly joined raid pets as active fighters and activates existing living fighters that were left in reserve.
+
 ## Game items, expeditions, and eggs
 
 After applying the item-system migration listed above, redeploy the `account-admin` Edge Function from `supabase/functions/account-admin/index.ts`. Use the **Activities** tab for expeditions, incubation, crafting, and home decor; **Inventory** is reserved for viewing and using collected items. Idle pets can go on one four-hour expedition at a time, returning with one egg shell and other crafting materials; Moon Crystals are rare, and a pet's affection improves the chance of finding them. Craft three egg shells into a Common Egg. Craft an incubator and use it with an egg to hatch a random active Common pet after 48 hours (Basic), 24 hours (Cozy), or 12 hours (Advanced). The egg and incubator are consumed when incubation starts; only one egg can incubate at a time. Mochi Treats add 5 affection and Grooming Brushes add 10, up to 100. Crafted beds, toys, and lamps equip to separate home slots; replacing a decoration returns the old one to Inventory.
