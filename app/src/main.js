@@ -1828,7 +1828,7 @@ function renderWorldBoss() {
     const row = document.createElement("li");
     const raider = document.createElement("span");
     raider.textContent =
-      `${participant.nickname}'s ${participant.petName} · ${participant.rarity} · HP ${participant.currentHp}/${participant.maxHp} · ATK/hr ${participant.attack} / DEF ${participant.defense}${participant.fainted ? " · Fainted" : ""}`;
+      `${participant.nickname}'s ${participant.petName}`;
     const damage = document.createElement("strong");
     damage.textContent = `${Number(participant.damage).toLocaleString()} dmg`;
     row.append(raider, damage);

@@ -706,23 +706,17 @@ Deno.serve(async (request) => {
         }
 
         const participants: Array<{
-          id: string;
           profile_id: string;
           owned_pet_id: string;
           pet_name: string;
-          pet_rarity: string;
           total_damage: number;
-          current_hp: number;
-          max_hp: number;
-          attack: number;
-          defense: number;
           is_fighting: boolean;
         }> = [];
         const participantPageSize = 500;
         for (let offset = 0; ; offset += participantPageSize) {
           const { data: participantPage, error: participantsError } = await adminClient
             .from("world_boss_fighters")
-            .select("id, profile_id, owned_pet_id, pet_name, pet_rarity, total_damage, current_hp, max_hp, attack, defense, is_fighting")
+            .select("profile_id, owned_pet_id, pet_name, total_damage, is_fighting")
             .eq("week_start", weekStart)
             .order("total_damage", { ascending: false })
             .order("profile_id")
@@ -755,13 +749,7 @@ Deno.serve(async (request) => {
         const allParticipants = participants.map((participant) => ({
           nickname: nicknameByProfileId.get(participant.profile_id) ?? "Mochipets member",
           petName: participant.pet_name,
-          rarity: participant.pet_rarity,
           damage: participant.total_damage,
-          currentHp: participant.current_hp,
-          maxHp: participant.max_hp,
-          attack: participant.attack,
-          defense: participant.defense,
-          fainted: participant.current_hp === 0,
         }));
         const fightingByPetId = new Map(
           participants.map((participant) => [participant.owned_pet_id, participant.is_fighting]),
