@@ -1,9 +1,10 @@
 do $$
 declare
   function_definition text;
-  original_roll text := 'v_boss_coin_awarded := random() < 0.10;';
+  coin_roll_pattern text := 'v_boss_coin_awarded[[:space:]]*:=[^;]*;';
   rank_based_roll text :=
     'v_boss_coin_awarded := random() < (case current_rank when 1 then 0.30 when 2 then 0.15 else 0.10 end)::double precision;';
+  coin_roll_count integer;
 begin
   select pg_get_functiondef('public.world_boss_state(uuid)'::regprocedure)
   into function_definition;
@@ -12,12 +13,20 @@ begin
     raise exception 'World Boss state function could not be loaded';
   end if;
 
-  if length(function_definition)
-      - length(replace(function_definition, original_roll, ''))
-      <> length(original_roll) then
-    raise exception 'Expected exactly one existing World Boss coin roll to update';
+  select count(*)
+  into coin_roll_count
+  from regexp_matches(function_definition, coin_roll_pattern, 'g');
+
+  if coin_roll_count = 0 then
+    raise exception 'No World Boss coin roll was found to update';
   end if;
 
-  execute replace(function_definition, original_roll, rank_based_roll);
+  function_definition := regexp_replace(
+    function_definition,
+    coin_roll_pattern,
+    rank_based_roll,
+    'g'
+  );
+  execute function_definition;
 end;
 $$;
