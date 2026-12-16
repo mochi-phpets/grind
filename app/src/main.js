@@ -14,6 +14,20 @@ const accountView = document.querySelector("#account-view");
 const worldBossLauncher = document.querySelector("#world-boss-launcher");
 const worldBossDialog = document.querySelector("#world-boss-dialog");
 const worldBossDialogClose = document.querySelector("#world-boss-dialog-close");
+const petInfoDialog = document.querySelector("#pet-info-dialog");
+const petInfoDialogClose = document.querySelector("#pet-info-dialog-close");
+const petInfoImage = document.querySelector("#pet-info-image");
+const petInfoName = document.querySelector("#pet-info-name");
+const petInfoLevel = document.querySelector("#pet-info-level");
+const petInfoEarnings = document.querySelector("#pet-info-earnings");
+const petInfoAttack = document.querySelector("#pet-info-attack");
+const petInfoDefense = document.querySelector("#pet-info-defense");
+const petInfoHp = document.querySelector("#pet-info-hp");
+const petInfoPoints = document.querySelector("#pet-info-points");
+const petInfoStatus = document.querySelector("#pet-info-status");
+const petInfoAllocateAttack = document.querySelector("#pet-info-allocate-attack");
+const petInfoAllocateDefense = document.querySelector("#pet-info-allocate-defense");
+const petInfoAllocateHp = document.querySelector("#pet-info-allocate-hp");
 const accountTabs = Array.from(document.querySelectorAll(".account-tab"));
 const accountTabPanels = Array.from(document.querySelectorAll(".account-tab-panel"));
 const adminTab = document.querySelector("#admin-tab");
@@ -203,6 +217,13 @@ worldBossDialog.addEventListener("close", () => {
     worldBossPollTimer = null;
   }
 });
+petInfoDialogClose.addEventListener("click", () => petInfoDialog.close());
+petInfoDialog.addEventListener("click", (event) => {
+  if (event.target === petInfoDialog) petInfoDialog.close();
+});
+petInfoAllocateAttack.addEventListener("click", () => void allocatePetStat("attack"));
+petInfoAllocateDefense.addEventListener("click", () => void allocatePetStat("defense"));
+petInfoAllocateHp.addEventListener("click", () => void allocatePetStat("hp"));
 
 let mode = "login";
 let supabase;
@@ -222,6 +243,7 @@ let activeExpedition = null;
 let activeIncubation = null;
 let equippedDecor = [];
 let worldBossState = null;
+let petInfoOwnedPetId = null;
 let worldBossPollTimer = null;
 let worldBossAnnouncementTimer = null;
 let worldBossAnnouncementWeek = null;
@@ -401,8 +423,10 @@ function renderSignedOut() {
   activeIncubation = null;
   equippedDecor = [];
   worldBossState = null;
+  petInfoOwnedPetId = null;
   worldBossLauncher.hidden = true;
   if (worldBossDialog.open) worldBossDialog.close();
+  if (petInfoDialog.open) petInfoDialog.close();
   worldBossAnnouncement.hidden = true;
   if (worldBossAnnouncementTimer !== null) {
     window.clearTimeout(worldBossAnnouncementTimer);
@@ -578,6 +602,99 @@ function getEffectivePetRate(pet) {
   return Number(pet.points_per_hour) + (level - 1) * 0.02;
 }
 
+function getPetCombatStats(ownedPet) {
+  const rarityStats = {
+    common: { defense: 5, hp: 100 },
+    uncommon: { defense: 8, hp: 120 },
+    rare: { defense: 12, hp: 145 },
+    epic: { defense: 18, hp: 175 },
+    legendary: { defense: 25, hp: 210 },
+    mythical: { defense: 35, hp: 250 },
+    godly: { defense: 50, hp: 300 },
+  };
+  const baseStats = rarityStats[ownedPet.rarity] ?? rarityStats.common;
+  const level = getPetLevel(ownedPet.level);
+  const attackPoints = Number(ownedPet.attack_stat_points) || 0;
+  const defensePoints = Number(ownedPet.defense_stat_points) || 0;
+  const hpPoints = Number(ownedPet.hp_stat_points) || 0;
+  return {
+    attack: Math.max(
+      1,
+      Math.floor(100 + Number(ownedPet.points_per_hour || 0) * 10000 + level * 50),
+    ) + attackPoints * 10,
+    defense: baseStats.defense + defensePoints,
+    maxHp: baseStats.hp + hpPoints * 10,
+    pointsAvailable: Math.max(0, level - 1 - attackPoints - defensePoints - hpPoints),
+  };
+}
+
+function renderPetInfo(ownedPet) {
+  const pet = ownedPet?.pet_catalog;
+  if (!pet) return;
+
+  const level = getPetLevel(ownedPet.level);
+  const xpRequired = getPetXpRequired(level);
+  const xp = Number(ownedPet.xp) || 0;
+  const stats = getPetCombatStats(ownedPet);
+  const raidPet = worldBossState?.userPets?.find(
+    (fighter) => fighter.ownedPetId === ownedPet.id,
+  );
+  petInfoImage.src = petImagePath(pet.image_key);
+  petInfoImage.alt = pet.name;
+  petInfoName.textContent = `${pet.name} · ${ownedPet.rarity}`;
+  petInfoLevel.textContent = level >= 50
+    ? "Level 50 · Max level"
+    : `Level ${level} · ${xp.toFixed(1)}/${xpRequired} XP`;
+  petInfoEarnings.textContent =
+    `${formatPetRate(getEffectivePetRate(ownedPet))} MochiPoints/hour`;
+  petInfoAttack.textContent = `${stats.attack} ATK/hour`;
+  petInfoDefense.textContent = String(stats.defense);
+  petInfoHp.textContent = raidPet
+    ? `${raidPet.currentHp}/${stats.maxHp}`
+    : `${stats.maxHp} max HP`;
+  petInfoPoints.textContent =
+    `${stats.pointsAvailable} unspent stat point${stats.pointsAvailable === 1 ? "" : "s"}`;
+  petInfoAllocateAttack.disabled = stats.pointsAvailable < 1;
+  petInfoAllocateDefense.disabled = stats.pointsAvailable < 1;
+  petInfoAllocateHp.disabled = stats.pointsAvailable < 1;
+}
+
+function openPetInfo(ownedPet) {
+  petInfoOwnedPetId = ownedPet.id;
+  renderPetInfo(ownedPet);
+  petInfoStatus.textContent = "";
+  if (!petInfoDialog.open) petInfoDialog.showModal();
+}
+
+async function allocatePetStat(stat) {
+  const ownedPetId = petInfoOwnedPetId;
+  if (!ownedPetId) return;
+  const buttons = [petInfoAllocateAttack, petInfoAllocateDefense, petInfoAllocateHp];
+  if (buttons.every((button) => button.disabled)) return;
+  buttons.forEach((button) => {
+    button.disabled = true;
+  });
+  petInfoStatus.textContent = "Allocating one stat point…";
+  try {
+    await invokeAccountAdmin({
+      action: "allocate_pet_stat",
+      ownedPetId,
+      stat,
+    });
+    const petsLoaded = await loadOwnedPets();
+    if (!petsLoaded) throw new Error(activePetStatus.textContent);
+    await loadWorldBoss();
+    const updatedPet = ownedPetCache.find((pet) => pet.id === ownedPetId);
+    if (!updatedPet) throw new Error("Could not reload your pet after allocating the stat point.");
+    renderPetInfo(updatedPet);
+    petInfoStatus.textContent = "Stat point assigned permanently.";
+  } catch (error) {
+    const selectedPet = ownedPetCache.find((pet) => pet.id === ownedPetId);
+    if (selectedPet) renderPetInfo(selectedPet);
+    petInfoStatus.textContent = error.message;
+  }
+}
+
 function getRarityLabel(rarity) {
   return rarity.charAt(0).toUpperCase() + rarity.slice(1);
 }
@@ -702,7 +819,15 @@ function createOwnedPetCard(ownedPet, mergePartner = null) {
   const card = document.createElement("article");
   card.className = `pet-card owned-pet-card${ownedPet.is_active ? " pet-card--active" : ""}`;
   card.dataset.ownedPetId = ownedPet.id;
-  card.append(createPetImage(pet));
+  const imageButton = document.createElement("button");
+  imageButton.type = "button";
+  imageButton.className = "pet-card-image-button";
+  imageButton.setAttribute("aria-label", `View ${pet.name} info and combat stats`);
+  imageButton.setAttribute("aria-haspopup", "dialog");
+  imageButton.setAttribute("aria-controls", "pet-info-dialog");
+  imageButton.append(createPetImage(pet));
+  imageButton.addEventListener("click", () => openPetInfo(ownedPet));
+  card.append(imageButton);
   const isExploring = activeExpedition?.owned_pet_id === ownedPet.id;
 
   const rarity = createRarityBadge(ownedPet.rarity);
@@ -943,7 +1068,7 @@ async function loadOwnedPets() {
   try {
     const { data: ownedPets, error } = await supabase
       .from("owned_pets")
-      .select("id, is_active, purchased_at, rarity, points_per_hour, earnings_boost_until, affection, level, xp, pet_catalog(name, description, image_key, price_points)")
+      .select("id, is_active, purchased_at, rarity, points_per_hour, earnings_boost_until, affection, level, xp, attack_stat_points, defense_stat_points, hp_stat_points, pet_catalog(name, description, image_key, price_points)")
       .eq("profile_id", signedInUserId)
       .order("purchased_at", { ascending: false });
     if (error) throw error;
@@ -1466,8 +1591,7 @@ function renderWorldBoss() {
     for (const pet of availablePets) {
       const option = document.createElement("option");
       option.value = pet.ownedPetId;
-      option.textContent =
-        `${pet.petName} · ${pet.rarity} · ATK/hr ${pet.attack} / DEF ${pet.defense} / HP ${pet.maxHp}/${pet.maxHp}`;
+      option.textContent = `${pet.petName} · ${pet.rarity}`;
       worldBossPetSelect.append(option);
     }
     if (availablePets.some((pet) => pet.ownedPetId === previouslySelected)) {
@@ -1478,8 +1602,12 @@ function renderWorldBoss() {
   const maxHp = Number(state?.maxHp) || 0;
   const currentHp = Number(state?.currentHp) || 0;
   const selectedPet = availablePets.find((pet) => pet.ownedPetId === worldBossPetSelect.value);
-  worldBossPetStats.textContent = selectedPet
-    ? `${selectedPet.petName} · ${selectedPet.rarity} · ATK/hr ${selectedPet.attack} / DEF ${selectedPet.defense} / HP ${selectedPet.maxHp}/${selectedPet.maxHp}`
+  const selectedOwnedPet = ownedPetCache.find((pet) => pet.id === selectedPet?.ownedPetId);
+  const selectedCombatStats = selectedOwnedPet
+    ? getPetCombatStats(selectedOwnedPet)
+    : null;
+  worldBossPetStats.textContent = selectedPet && selectedCombatStats
+    ? `${selectedPet.petName} · ATK/hr ${selectedCombatStats.attack} / DEF ${selectedCombatStats.defense} / HP ${selectedCombatStats.maxHp}/${selectedCombatStats.maxHp}`
     : state
       ? "Select an available pet to review its combat stats."
       : "Pet combat stats will appear when the World Boss loads.";
@@ -1805,6 +1933,10 @@ async function loadWorldBoss() {
     const previousReward = Number(worldBossState?.rewardPoints) || 0;
     worldBossState = await invokeAccountAdmin({ action: "world_boss_state" });
     renderWorldBoss();
+    if (petInfoDialog.open && petInfoOwnedPetId) {
+      const selectedPet = ownedPetCache.find((pet) => pet.id === petInfoOwnedPetId);
+      if (selectedPet) renderPetInfo(selectedPet);
+    }
     if (Number(worldBossState.rewardPoints) > previousReward) {
       await Promise.all([
         refreshWithdrawalBalances(withdrawalStatus),

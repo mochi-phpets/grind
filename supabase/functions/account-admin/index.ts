@@ -404,6 +404,7 @@ Deno.serve(async (request) => {
       action === "merge" ||
       action === "sell" ||
       action === "collect_earnings" ||
+      action === "allocate_pet_stat" ||
       action === "open_gift" ||
       action === "open_welcome_gift" ||
       action === "world_boss_state" ||
@@ -425,6 +426,31 @@ Deno.serve(async (request) => {
     ) {
       const user = await requireApprovedUser(request);
       if ("error" in user) return respond(403, { error: user.error }, origin);
+
+      if (action === "allocate_pet_stat") {
+        const ownedPetId = input.ownedPetId;
+        const stat = typeof input.stat === "string" ? input.stat : "";
+        if (!isUuid(ownedPetId) || !["attack", "defense", "hp"].includes(stat)) {
+          return respond(400, { error: "Choose a pet and a valid stat to increase." }, origin);
+        }
+        const { data, error } = await adminClient.rpc("allocate_owned_pet_stat", {
+          p_user_id: user.userId,
+          p_owned_pet_id: ownedPetId,
+          p_stat: stat,
+        });
+        if (error) {
+          const message = petActionError(error, [
+            "Approved account required",
+            "Pet does not belong to this account",
+            "No unspent stat points remain",
+            "Choose attack, defense, or hp",
+          ]);
+          if (message) return respond(400, { error: message }, origin);
+          console.error("Pet stat allocation failed", error.code);
+          return respond(500, { error: "Could not allocate the pet's stat point." }, origin);
+        }
+        return respond(200, data as Record<string, unknown>, origin);
+      }
 
       if (action === "withdrawal_list") {
         const { data: requests, error } = await adminClient
