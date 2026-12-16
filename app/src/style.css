@@ -2431,6 +2431,10 @@ body.has-world-boss-announcement .page {
     padding: 14px 14px 16px;
   }
 
+  body.has-world-boss-announcement .page {
+    padding-top: 100px;
+  }
+
   .auth-panel,
   .account-view,
   .account-tabs,
@@ -2615,6 +2619,10 @@ body.has-world-boss-announcement .page {
 }
 
 @media (max-width: 380px) {
+  body.has-world-boss-announcement .page {
+    padding-top: 120px;
+  }
+
   .welcome-panel {
     grid-template-columns: minmax(0, 1fr) 105px;
     padding: 21px 18px;

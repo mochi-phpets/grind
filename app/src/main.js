@@ -249,6 +249,7 @@ let petInfoOwnedPetId = null;
 let worldBossPollTimer = null;
 let worldBossAnnouncementTimer = null;
 let worldBossAnnouncementWeek = null;
+let worldBossAnnouncementIsVictory = false;
 let adminWorldBossRequestInFlight = false;
 
 const gameItemDefinitions = {
@@ -1731,6 +1732,7 @@ function renderWorldBoss() {
   if (!state) {
     worldBossAnnouncement.hidden = true;
     document.body.classList.remove("has-world-boss-announcement");
+    worldBossAnnouncementIsVictory = false;
     if (worldBossAnnouncementTimer !== null) {
       window.clearTimeout(worldBossAnnouncementTimer);
       worldBossAnnouncementTimer = null;
@@ -1742,20 +1744,47 @@ function renderWorldBoss() {
   }
 
   if (state.defeated) {
-    worldBossAnnouncement.hidden = true;
-    document.body.classList.remove("has-world-boss-announcement");
     if (worldBossAnnouncementTimer !== null) {
       window.clearTimeout(worldBossAnnouncementTimer);
       worldBossAnnouncementTimer = null;
     }
-  } else if (worldBossAnnouncementWeek !== state.weekStartsAt) {
-    worldBossAnnouncementWeek = state.weekStartsAt;
+    const ordinalRanks = ["1st", "2nd", "3rd"];
+    const topThree = (Array.isArray(state.leaderboard) ? state.leaderboard : [])
+      .slice(0, 3)
+      .map((contributor, index) => {
+        const nickname =
+          typeof contributor.nickname === "string" && contributor.nickname.trim()
+            ? contributor.nickname.trim()
+            : "Mochipets member";
+        return `${ordinalRanks[index]} ${nickname}`;
+      });
+    const winners = topThree.length
+      ? ` Congratulations to our top 3: ${topThree.join(" · ")}!`
+      : "";
+    const victoryAnnouncement =
+      `Mochiland has been successfully defended!${winners}`;
+    if (worldBossAnnouncement.textContent !== victoryAnnouncement) {
+      worldBossAnnouncement.textContent = victoryAnnouncement;
+    }
     worldBossAnnouncement.hidden = false;
     document.body.classList.add("has-world-boss-announcement");
+    worldBossAnnouncementIsVictory = true;
+  } else if (worldBossAnnouncementWeek !== state.weekStartsAt) {
+    worldBossAnnouncementWeek = state.weekStartsAt;
+    worldBossAnnouncement.textContent =
+      "World Boss Mochi Devil appears! Fellow Mochipets, let's join the raid!";
+    worldBossAnnouncement.hidden = false;
+    document.body.classList.add("has-world-boss-announcement");
+    worldBossAnnouncementIsVictory = false;
     worldBossAnnouncementTimer = window.setTimeout(() => {
       worldBossAnnouncement.hidden = true;
+      document.body.classList.remove("has-world-boss-announcement");
       worldBossAnnouncementTimer = null;
     }, 8_000);
+  } else if (worldBossAnnouncementIsVictory) {
+    worldBossAnnouncement.hidden = true;
+    document.body.classList.remove("has-world-boss-announcement");
+    worldBossAnnouncementIsVictory = false;
   }
   const resetAt = new Date(state.resetsAt).toLocaleString();
   const hpText = `Boss HP ${currentHp.toLocaleString()}/${maxHp.toLocaleString()} · Resets ${resetAt}`;
