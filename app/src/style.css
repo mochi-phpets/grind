@@ -2048,6 +2048,92 @@ body.has-world-boss-victory .page {
   background: #fff;
 }
 
+.points-history-section {
+  display: grid;
+  gap: 10px;
+}
+
+.points-history-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.points-history-heading h3,
+.points-history-heading p {
+  margin: 0;
+}
+
+.points-history-filter {
+  display: grid;
+  gap: 6px;
+  max-width: 520px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.points-history-list {
+  display: grid;
+  gap: 8px;
+  max-height: 420px;
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.points-history-entry {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid #f0e8e2;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.points-history-entry-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--ink);
+  font-size: 0.82rem;
+}
+
+.points-history-entry-heading strong {
+  overflow-wrap: anywhere;
+}
+
+.points-history-amount {
+  flex: 0 0 auto;
+  font-weight: 800;
+}
+
+.points-history-amount--gain {
+  color: #477d5b;
+}
+
+.points-history-amount--spent {
+  color: #b44249;
+}
+
+.points-history-entry .pet-section-note,
+.points-history-member {
+  margin: 0;
+}
+
+.points-history-member {
+  color: var(--muted);
+  font-size: 0.74rem;
+  overflow-wrap: anywhere;
+}
+
+.points-history-empty {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
 .withdrawal-section {
   display: grid;
   gap: 16px;

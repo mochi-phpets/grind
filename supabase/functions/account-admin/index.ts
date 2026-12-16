@@ -1076,6 +1076,74 @@ Deno.serve(async (request) => {
       return respond(403, { error: authorization.error }, origin);
     }
 
+    if (action === "point_history_list") {
+      const selectedUserId = typeof input.userId === "string" ? input.userId : "";
+      if (selectedUserId && !isUuid(selectedUserId)) {
+        return respond(400, { error: "Choose a valid member account." }, origin);
+      }
+
+      const { data: members, error: membersError } = await adminClient
+        .from("profiles")
+        .select("id, email, nickname")
+        .eq("role", "user")
+        .order("created_at", { ascending: false })
+        .limit(250);
+      if (membersError) {
+        console.error("Point history member lookup failed", membersError.code);
+        return respond(500, { error: "Could not load member accounts for point history." }, origin);
+      }
+      const memberIds = (members ?? []).map((member) => member.id);
+      if (selectedUserId && !memberIds.includes(selectedUserId)) {
+        return respond(404, { error: "That member account could not be found." }, origin);
+      }
+
+      let transactions: Array<{
+        id: number;
+        profile_id: string;
+        amount: number;
+        note: string;
+        created_at: string;
+      }> = [];
+      if (selectedUserId) {
+        const { data, error } = await adminClient
+          .from("point_transactions")
+          .select("id, profile_id, amount, note, created_at")
+          .eq("profile_id", selectedUserId)
+          .order("created_at", { ascending: false })
+          .limit(100);
+        if (error) {
+          console.error("Admin point history lookup failed", error.code);
+          return respond(500, { error: "Could not load MochiPoints activity." }, origin);
+        }
+        transactions = data ?? [];
+      } else if (memberIds.length) {
+        const { data, error } = await adminClient
+          .from("point_transactions")
+          .select("id, profile_id, amount, note, created_at")
+          .in("profile_id", memberIds)
+          .order("created_at", { ascending: false })
+          .limit(100);
+        if (error) {
+          console.error("Admin point history lookup failed", error.code);
+          return respond(500, { error: "Could not load MochiPoints activity." }, origin);
+        }
+        transactions = data ?? [];
+      }
+
+      const profileById = new Map((members ?? []).map((profile) => [profile.id, profile]));
+      return respond(200, {
+        members: members ?? [],
+        transactions: transactions.map((entry) => {
+          const profile = profileById.get(entry.profile_id);
+          return {
+            ...entry,
+            email: profile?.email ?? "",
+            nickname: profile?.nickname ?? null,
+          };
+        }),
+      }, origin);
+    }
+
     if (
       action === "world_boss_admin_state" ||
       action === "world_boss_admin_adjust" ||

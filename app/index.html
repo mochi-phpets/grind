@@ -188,6 +188,17 @@
                 <strong id="account-referral-coins">0</strong>
               </div>
               <p class="pet-section-note">Decimal places include saved pet earnings. Only whole MochiPoints can be spent.</p>
+              <section class="pet-section points-history-section" aria-labelledby="points-history-title">
+                <div class="points-history-heading">
+                  <div>
+                    <h3 id="points-history-title">MochiPoints activity</h3>
+                    <p class="pet-section-note">Recent points gained and spent, with the reason for each change.</p>
+                  </div>
+                  <button id="refresh-points-history" class="member-action member-action--points" type="button">Refresh</button>
+                </div>
+                <p id="points-history-status" class="status" role="status" aria-live="polite"></p>
+                <ul id="points-history-list" class="points-history-list"></ul>
+              </section>
               <p id="account-status" class="status" role="status" aria-live="polite"></p>
               <section class="referral-card" aria-labelledby="referral-title">
                 <div class="referral-heading">
@@ -476,6 +487,23 @@
                     </form>
                   </section>
                   <p class="pet-section-note">To adjust a member's balance, open Members and use the controls on their account card.</p>
+                  <section class="pet-section points-history-section" aria-labelledby="admin-points-history-title">
+                    <div class="points-history-heading">
+                      <div>
+                        <h3 id="admin-points-history-title">MochiPoints activity</h3>
+                        <p class="pet-section-note">Choose a member to inspect their gains and deductions.</p>
+                      </div>
+                      <button id="refresh-admin-points-history" class="member-action member-action--points" type="button">Refresh</button>
+                    </div>
+                    <label class="points-history-filter">
+                      <span>Member</span>
+                      <select id="admin-points-history-user" class="member-points-input">
+                        <option value="">All users</option>
+                      </select>
+                    </label>
+                    <p id="admin-points-history-status" class="status" role="status" aria-live="polite"></p>
+                    <ul id="admin-points-history-list" class="points-history-list"></ul>
+                  </section>
                 </section>
                 <section id="admin-withdrawals-panel" class="admin-section-panel" role="tabpanel" aria-labelledby="admin-withdrawals-tab" hidden>
                   <p class="pet-section-note">Review GCash requests. Approving deducts the listed MochiPoints and slips; mark paid only after sending the GCash payment.</p>

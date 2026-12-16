@@ -80,12 +80,19 @@ const accountEmail = document.querySelector("#account-email");
 const accountGreeting = document.querySelector("#account-greeting");
 const accountPoints = document.querySelector("#account-points");
 const accountReferralCoins = document.querySelector("#account-referral-coins");
+const pointsHistoryList = document.querySelector("#points-history-list");
+const pointsHistoryStatus = document.querySelector("#points-history-status");
+const refreshPointsHistoryButton = document.querySelector("#refresh-points-history");
 const signoutButton = document.querySelector("#signout-button");
 const pageSubtitle = document.querySelector("#page-subtitle");
 const selfPointsForm = document.querySelector("#self-points-form");
 const selfPointsInput = document.querySelector("#self-points-amount");
 const selfPointsNote = document.querySelector("#self-points-note");
 const selfPointsButton = document.querySelector("#self-points-button");
+const adminPointsHistoryList = document.querySelector("#admin-points-history-list");
+const adminPointsHistoryStatus = document.querySelector("#admin-points-history-status");
+const refreshAdminPointsHistoryButton = document.querySelector("#refresh-admin-points-history");
+const adminPointsHistoryUser = document.querySelector("#admin-points-history-user");
 const petCreateButton = document.querySelector("#pet-create-button");
 const petShopStatus = document.querySelector("#pet-shop-status");
 const petShopList = document.querySelector("#pet-shop-list");
@@ -237,6 +244,7 @@ let sessionRenderId = 0;
 let adminRequestInFlight = false;
 let activePetCount = 0;
 let earningsTimer = null;
+let adminPointsHistoryRequestId = 0;
 let inventoryItems = [];
 let selectedInventoryItemType = null;
 let inventoryCategory = "all";
@@ -409,6 +417,7 @@ function setAccountTab(tabName, focus = false) {
 
 function openAccountTab(tabName, focus = false) {
   setAccountTab(tabName, focus);
+  if (tabName === "home") void loadPointsHistory();
   if (tabName === "withdrawal") {
     void Promise.all([
       refreshWithdrawalBalances(),
@@ -433,6 +442,9 @@ function setAdminSection(sectionName) {
   }
   if (sectionName === "world-boss" && !adminPanel.hidden) {
     void loadAdminWorldBoss();
+  }
+  if (sectionName === "points" && !adminPanel.hidden) {
+    void loadAdminPointsHistory();
   }
 }
 
@@ -464,6 +476,10 @@ function renderSignedOut() {
   authView.hidden = false;
   pendingView.hidden = true;
   accountView.hidden = true;
+  pointsHistoryList.replaceChildren();
+  pointsHistoryStatus.textContent = "";
+  adminPointsHistoryList.replaceChildren();
+  adminPointsHistoryStatus.textContent = "";
   document.querySelector("#withdrawal-tab").hidden = false;
   adminTab.hidden = true;
   adminPanel.hidden = true;
@@ -553,6 +569,7 @@ async function renderSession(session) {
   if (renderId !== sessionRenderId) return;
   await refreshPetEarnings(session.user.id);
   if (renderId !== sessionRenderId) return;
+  await loadPointsHistory();
   earningsTimer = window.setInterval(() => {
     void refreshPetEarnings(session.user.id);
     void loadWorldBoss();
@@ -1556,6 +1573,125 @@ async function loadWithdrawalData() {
   } catch (error) {
     showStatus(withdrawalStatus, error.message, "error");
     return false;
+  }
+}
+
+function renderPointsHistory(container, entries, includeMember = false) {
+  container.replaceChildren();
+  if (!entries.length) {
+    const emptyState = document.createElement("li");
+    emptyState.className = "points-history-empty";
+    emptyState.textContent = "No MochiPoints activity recorded yet.";
+    container.append(emptyState);
+    return;
+  }
+
+  for (const entry of entries) {
+    const row = document.createElement("li");
+    row.className = "points-history-entry";
+    const heading = document.createElement("div");
+    heading.className = "points-history-entry-heading";
+    const note = document.createElement("strong");
+    note.textContent = entry.note || "MochiPoints balance adjustment";
+    const amount = Number(entry.amount);
+    const change = document.createElement("span");
+    change.className = amount > 0
+      ? "points-history-amount points-history-amount--gain"
+      : "points-history-amount points-history-amount--spent";
+    change.textContent = `${amount > 0 ? "+" : ""}${amount.toLocaleString()}`;
+    heading.append(note, change);
+
+    const details = document.createElement("p");
+    details.className = "pet-section-note";
+    details.textContent = new Date(entry.created_at).toLocaleString();
+    row.append(heading);
+    if (includeMember) {
+      const member = document.createElement("p");
+      member.className = "points-history-member";
+      member.textContent = entry.nickname
+        ? `${entry.nickname} · ${entry.email}`
+        : entry.email || "Account unavailable";
+      row.append(member);
+    }
+    row.append(details);
+    container.append(row);
+  }
+}
+
+async function loadPointsHistory() {
+  if (!supabase || !signedInUserId) return false;
+  const userId = signedInUserId;
+  showStatus(pointsHistoryStatus, "Loading recent point activity…");
+  try {
+    const { data, error } = await supabase
+      .from("point_transactions")
+      .select("id, amount, note, created_at")
+      .eq("profile_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (error) throw error;
+    if (signedInUserId !== userId) return false;
+    renderPointsHistory(pointsHistoryList, data ?? []);
+    showStatus(
+      pointsHistoryStatus,
+      `${data?.length ?? 0} most recent transaction(s).`,
+      "success",
+    );
+    return true;
+  } catch (error) {
+    if (signedInUserId === userId) {
+      showStatus(pointsHistoryStatus, `Could not load point activity: ${error.message}`, "error");
+    }
+    return false;
+  }
+}
+
+async function loadAdminPointsHistory() {
+  if (!supabase || adminPanel.hidden) return false;
+  const requestId = ++adminPointsHistoryRequestId;
+  refreshAdminPointsHistoryButton.disabled = true;
+  adminPointsHistoryUser.disabled = true;
+  showStatus(adminPointsHistoryStatus, "Loading account point activity…");
+  try {
+    const result = await invokeAccountAdmin({
+      action: "point_history_list",
+      userId: adminPointsHistoryUser.value || null,
+    });
+    if (requestId !== adminPointsHistoryRequestId) return false;
+    const selectedUserId = adminPointsHistoryUser.value;
+    adminPointsHistoryUser.replaceChildren();
+    const allUsersOption = document.createElement("option");
+    allUsersOption.value = "";
+    allUsersOption.textContent = "All users";
+    adminPointsHistoryUser.append(allUsersOption);
+    for (const member of result.members ?? []) {
+      const option = document.createElement("option");
+      option.value = member.id;
+      option.textContent = member.nickname
+        ? `${member.nickname} · ${member.email}`
+        : member.email;
+      adminPointsHistoryUser.append(option);
+    }
+    adminPointsHistoryUser.value = selectedUserId;
+    renderPointsHistory(adminPointsHistoryList, result.transactions ?? [], true);
+    showStatus(
+      adminPointsHistoryStatus,
+      `Showing ${result.transactions?.length ?? 0} most recent transaction(s)${
+        selectedUserId ? " for this user" : " across all users"
+      }.`,
+      "success",
+    );
+    return true;
+  } catch (error) {
+    if (requestId === adminPointsHistoryRequestId) {
+      showStatus(adminPointsHistoryStatus, error.message, "error");
+    }
+    return false;
+  } finally {
+    if (requestId === adminPointsHistoryRequestId) {
+      refreshAdminPointsHistoryButton.disabled = false;
+      adminPointsHistoryUser.disabled = false;
+    }
   }
 }
 
@@ -3573,6 +3709,9 @@ if (!VITE_SUPABASE_URL || !VITE_SUPABASE_ANON_KEY) {
 loginTab.addEventListener("click", () => setMode("login"));
 registerTab.addEventListener("click", () => setMode("register"));
 refreshMembersButton.addEventListener("click", loadMembers);
+refreshPointsHistoryButton.addEventListener("click", () => void loadPointsHistory());
+refreshAdminPointsHistoryButton.addEventListener("click", () => void loadAdminPointsHistory());
+adminPointsHistoryUser.addEventListener("change", () => void loadAdminPointsHistory());
 shopBuyOneWithdrawalSlipButton.addEventListener("click", () =>
   void buyWithdrawalSlips(1, shopBuyOneWithdrawalSlipButton, shopWithdrawalStatus),
 );
