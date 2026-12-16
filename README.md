@@ -75,6 +75,8 @@ Then run `supabase/migrations/20261216190000_activate_joined_world_boss_fighters
 
 To set rank-based Mochi Boss Coin odds, run `supabase/migrations/20261216200000_world_boss_coin_rank_odds.sql` after the other World Boss migrations. It sets the chances to 30% for 1st, 15% for 2nd, and 10% for 3rd place.
 
+Run `supabase/migrations/20261216220000_add_referral_coin_crafting.sql` after the other crafting and combat item migrations. It adds a Craft recipe that consumes 1 Mochi Boss Coin, 500 Moon Crystals, 100 Cotton Bolls, 50 Driftwood, and 50 Soft Leaves to create 1 Referral Coin in Inventory. The new item is then redeemed normally to add 1 Referral Coin to the account balance.
+
 ## Game items, expeditions, and eggs
 
 After applying the item-system migration listed above, redeploy the `account-admin` Edge Function from `supabase/functions/account-admin/index.ts`. Use the **Activities** tab for expeditions, incubation, crafting, and home decor; **Inventory** is reserved for viewing and using collected items. Idle pets can go on one four-hour expedition at a time, returning with one egg shell and other crafting materials; Moon Crystals are rare, and a pet's affection improves the chance of finding them. Craft three egg shells into a Common Egg. Craft an incubator and use it with an egg to hatch a random active Common pet after 48 hours (Basic), 24 hours (Cozy), or 12 hours (Advanced). The egg and incubator are consumed when incubation starts; only one egg can incubate at a time. Mochi Treats add 5 affection and Grooming Brushes add 10, up to 100. Crafted beds, toys, and lamps equip to separate home slots; replacing a decoration returns the old one to Inventory.
