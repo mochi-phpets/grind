@@ -33,6 +33,23 @@ const accountTabPanels = Array.from(document.querySelectorAll(".account-tab-pane
 const adminTab = document.querySelector("#admin-tab");
 const adminSectionTabs = Array.from(document.querySelectorAll(".admin-section-tab"));
 const adminSectionPanels = Array.from(document.querySelectorAll(".admin-section-panel"));
+const supportChat = document.querySelector("#support-chat");
+const supportChatLauncher = document.querySelector("#support-chat-launcher");
+const supportChatPanel = document.querySelector("#support-chat-panel");
+const supportChatClose = document.querySelector("#support-chat-close");
+const supportChatMessages = document.querySelector("#support-chat-messages");
+const supportChatStatus = document.querySelector("#support-chat-status");
+const supportChatForm = document.querySelector("#support-chat-form");
+const supportChatInput = document.querySelector("#support-chat-input");
+const supportChatSend = document.querySelector("#support-chat-send");
+const adminSupportStatus = document.querySelector("#admin-support-status");
+const adminSupportConversations = document.querySelector("#admin-support-conversations");
+const adminSupportMessages = document.querySelector("#admin-support-messages");
+const adminSupportThreadTitle = document.querySelector("#admin-support-thread-title");
+const refreshSupportConversationsButton = document.querySelector("#refresh-support-conversations");
+const adminSupportReplyForm = document.querySelector("#admin-support-reply-form");
+const adminSupportReply = document.querySelector("#admin-support-reply");
+const adminSupportSend = document.querySelector("#admin-support-send");
 const adminWorldBossCurrent = document.querySelector("#admin-world-boss-current");
 const adminWorldBossForm = document.querySelector("#admin-world-boss-form");
 const adminWorldBossAmount = document.querySelector("#admin-world-boss-amount");
@@ -245,6 +262,11 @@ let adminRequestInFlight = false;
 let activePetCount = 0;
 let earningsTimer = null;
 let adminPointsHistoryRequestId = 0;
+let supportChatPollTimer = null;
+let selectedSupportConversationId = null;
+let supportThreadRequestId = 0;
+let supportConversationRequestId = 0;
+let adminSupportThreadRequestId = 0;
 let inventoryItems = [];
 let selectedInventoryItemType = null;
 let inventoryCategory = "all";
@@ -446,9 +468,19 @@ function setAdminSection(sectionName) {
   if (sectionName === "points" && !adminPanel.hidden) {
     void loadAdminPointsHistory();
   }
+  if (sectionName === "support" && !adminPanel.hidden) {
+    void loadSupportConversations();
+    startSupportPolling();
+  } else if (supportChatPanel.hidden) {
+    stopSupportPolling();
+  }
 }
 
 function renderSignedOut() {
+  stopSupportPolling();
+  supportThreadRequestId += 1;
+  supportConversationRequestId += 1;
+  adminSupportThreadRequestId += 1;
   signedInUserId = null;
   currentPointsBalance = 0;
   fractionalPointsBalance = 0;
@@ -476,6 +508,13 @@ function renderSignedOut() {
   authView.hidden = false;
   pendingView.hidden = true;
   accountView.hidden = true;
+  supportChat.hidden = true;
+  supportChatPanel.hidden = true;
+  supportChatLauncher.setAttribute("aria-expanded", "false");
+  supportChatMessages.replaceChildren();
+  adminSupportConversations.replaceChildren();
+  adminSupportMessages.replaceChildren();
+  selectedSupportConversationId = null;
   pointsHistoryList.replaceChildren();
   pointsHistoryStatus.textContent = "";
   adminPointsHistoryList.replaceChildren();
@@ -489,6 +528,10 @@ function renderSignedOut() {
 
 async function renderSession(session) {
   const renderId = ++sessionRenderId;
+  supportThreadRequestId += 1;
+  supportConversationRequestId += 1;
+  adminSupportThreadRequestId += 1;
+  supportChat.hidden = true;
   if (earningsTimer !== null) {
     window.clearInterval(earningsTimer);
     earningsTimer = null;
@@ -543,6 +586,7 @@ async function renderSession(session) {
   }
 
   accountView.hidden = false;
+  supportChat.hidden = false;
   worldBossLauncher.hidden = false;
   document.querySelector("#withdrawal-tab").hidden = false;
   accountGreeting.textContent = profile.nickname
@@ -1573,6 +1617,210 @@ async function loadWithdrawalData() {
   } catch (error) {
     showStatus(withdrawalStatus, error.message, "error");
     return false;
+  }
+}
+
+function stopSupportPolling() {
+  if (supportChatPollTimer !== null) {
+    window.clearInterval(supportChatPollTimer);
+    supportChatPollTimer = null;
+  }
+}
+
+function startSupportPolling() {
+  stopSupportPolling();
+  supportChatPollTimer = window.setInterval(() => {
+    if (!supportChatPanel.hidden) void loadMemberSupportThread();
+    if (
+      !adminPanel.hidden &&
+      document.querySelector("#admin-support-panel") &&
+      !document.querySelector("#admin-support-panel").hidden
+    ) {
+      void loadSupportConversations();
+    }
+  }, 15_000);
+}
+
+function renderSupportMessages(container, messages) {
+  container.replaceChildren();
+  if (!messages.length) {
+    const empty = document.createElement("li");
+    empty.className = "support-messages-empty";
+    empty.textContent = "No messages yet. Send a message and our team will get back to you.";
+    container.append(empty);
+    return;
+  }
+  for (const item of messages) {
+    const message = document.createElement("li");
+    message.className = `support-message support-message--${item.sender_role === "admin" ? "admin" : "user"}`;
+    const sender = document.createElement("strong");
+    sender.textContent = item.sender_role === "admin" ? "Mochipets Support" : "You";
+    const text = document.createElement("p");
+    text.textContent = item.message;
+    const time = document.createElement("time");
+    time.dateTime = item.created_at;
+    time.textContent = new Date(item.created_at).toLocaleString();
+    message.append(sender, text, time);
+    container.append(message);
+  }
+  container.scrollTop = container.scrollHeight;
+}
+
+async function loadMemberSupportThread() {
+  if (!supabase || !signedInUserId) return false;
+  const requestId = ++supportThreadRequestId;
+  const userId = signedInUserId;
+  try {
+    const result = await invokeAccountAdmin({ action: "support_get" });
+    if (requestId === supportThreadRequestId && signedInUserId === userId && !supportChatPanel.hidden) {
+      renderSupportMessages(supportChatMessages, result.messages ?? []);
+      showStatus(
+        supportChatStatus,
+        result.conversation?.status === "closed"
+          ? "This conversation is closed. Send a message to reopen it."
+          : "",
+      );
+    }
+    return true;
+  } catch (error) {
+    if (
+      requestId === supportThreadRequestId &&
+      signedInUserId === userId &&
+      !supportChatPanel.hidden
+    ) {
+      showStatus(supportChatStatus, error.message, "error");
+    }
+    return false;
+  }
+}
+
+async function loadSupportConversations() {
+  if (!supabase || adminPanel.hidden) return false;
+  const requestId = ++supportConversationRequestId;
+  try {
+    const result = await invokeAccountAdmin({ action: "support_admin_list" });
+    if (
+      requestId !== supportConversationRequestId ||
+      adminPanel.hidden ||
+      document.querySelector("#admin-support-panel").hidden
+    ) return false;
+    adminSupportConversations.replaceChildren();
+    const conversations = result.conversations ?? [];
+    if (!conversations.length) {
+      const empty = document.createElement("li");
+      empty.className = "support-messages-empty";
+      empty.textContent = "No support messages yet.";
+      adminSupportConversations.append(empty);
+    }
+    for (const conversation of conversations) {
+      const item = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "support-conversation-button";
+      button.classList.toggle(
+        "is-selected",
+        conversation.id === selectedSupportConversationId,
+      );
+      const title = document.createElement("strong");
+      title.textContent =
+        conversation.member?.nickname || conversation.member?.email || "Member account";
+      const email = document.createElement("span");
+      email.className = "support-conversation-email";
+      email.textContent = conversation.member?.email ?? "";
+      const latest = document.createElement("span");
+      latest.className = "support-conversation-preview";
+      latest.textContent = conversation.latestMessage?.message ?? "No messages";
+      const time = document.createElement("time");
+      time.dateTime = conversation.updated_at;
+      time.textContent = new Date(conversation.updated_at).toLocaleString();
+      button.append(title, email, latest, time);
+      button.addEventListener("click", () => {
+        selectedSupportConversationId = conversation.id;
+        void loadAdminSupportThread();
+        void loadSupportConversations();
+      });
+      item.append(button);
+      adminSupportConversations.append(item);
+    }
+    if (
+      selectedSupportConversationId &&
+      !conversations.some((conversation) => conversation.id === selectedSupportConversationId)
+    ) {
+      selectedSupportConversationId = null;
+      adminSupportMessages.replaceChildren();
+      adminSupportReplyForm.hidden = true;
+      adminSupportThreadTitle.textContent = "Select a conversation";
+    }
+    return true;
+  } catch (error) {
+    showStatus(adminSupportStatus, error.message, "error");
+    return false;
+  }
+}
+
+async function loadAdminSupportThread() {
+  if (!supabase || adminPanel.hidden || !selectedSupportConversationId) return false;
+  const requestId = ++adminSupportThreadRequestId;
+  const conversationId = selectedSupportConversationId;
+  try {
+    const result = await invokeAccountAdmin({
+      action: "support_admin_thread",
+      conversationId,
+    });
+    if (
+      requestId !== adminSupportThreadRequestId ||
+      selectedSupportConversationId !== conversationId ||
+      adminPanel.hidden
+    ) return false;
+    adminSupportThreadTitle.textContent =
+      result.member?.nickname || result.member?.email || "Support conversation";
+    renderSupportMessages(adminSupportMessages, result.messages ?? []);
+    adminSupportReplyForm.hidden = false;
+    return true;
+  } catch (error) {
+    showStatus(adminSupportStatus, error.message, "error");
+    return false;
+  }
+}
+
+async function sendSupportMessage(event) {
+  event.preventDefault();
+  const message = supportChatInput.value.trim();
+  if (!message || message.length > 2000) return;
+  supportChatSend.disabled = true;
+  showStatus(supportChatStatus, "Sending message…");
+  try {
+    await invokeAccountAdmin({ action: "support_send", message });
+    supportChatInput.value = "";
+    await loadMemberSupportThread();
+    showStatus(supportChatStatus, "Message sent.", "success");
+  } catch (error) {
+    showStatus(supportChatStatus, error.message, "error");
+  } finally {
+    supportChatSend.disabled = false;
+  }
+}
+
+async function sendSupportReply(event) {
+  event.preventDefault();
+  if (!selectedSupportConversationId) return;
+  const message = adminSupportReply.value.trim();
+  if (!message || message.length > 2000) return;
+  adminSupportSend.disabled = true;
+  showStatus(adminSupportStatus, "Sending reply…");
+  try {
+    await invokeAccountAdmin({
+      action: "support_admin_reply",
+      conversationId: selectedSupportConversationId,
+      message,
+    });
+    adminSupportReply.value = "";
+    await Promise.all([loadAdminSupportThread(), loadSupportConversations()]);
+    showStatus(adminSupportStatus, "Reply sent.", "success");
+  } catch (error) {
+    showStatus(adminSupportStatus, error.message, "error");
+  } finally {
+    adminSupportSend.disabled = false;
   }
 }
 
@@ -3712,6 +3960,37 @@ refreshMembersButton.addEventListener("click", loadMembers);
 refreshPointsHistoryButton.addEventListener("click", () => void loadPointsHistory());
 refreshAdminPointsHistoryButton.addEventListener("click", () => void loadAdminPointsHistory());
 adminPointsHistoryUser.addEventListener("change", () => void loadAdminPointsHistory());
+supportChatLauncher.addEventListener("click", () => {
+  const isOpening = supportChatPanel.hidden;
+  supportChatPanel.hidden = !isOpening;
+  supportChatLauncher.setAttribute("aria-expanded", String(isOpening));
+  if (isOpening) {
+    void loadMemberSupportThread();
+    startSupportPolling();
+    supportChatInput.focus();
+  } else if (
+    adminPanel.hidden ||
+    document.querySelector("#admin-support-panel").hidden
+  ) {
+    stopSupportPolling();
+  }
+});
+supportChatClose.addEventListener("click", () => {
+  supportChatPanel.hidden = true;
+  supportChatLauncher.setAttribute("aria-expanded", "false");
+  if (
+    adminPanel.hidden ||
+    document.querySelector("#admin-support-panel").hidden
+  ) {
+    stopSupportPolling();
+  }
+});
+supportChatForm.addEventListener("submit", (event) => void sendSupportMessage(event));
+refreshSupportConversationsButton.addEventListener("click", () => {
+  void loadSupportConversations();
+  if (selectedSupportConversationId) void loadAdminSupportThread();
+});
+adminSupportReplyForm.addEventListener("submit", (event) => void sendSupportReply(event));
 shopBuyOneWithdrawalSlipButton.addEventListener("click", () =>
   void buyWithdrawalSlips(1, shopBuyOneWithdrawalSlipButton, shopWithdrawalStatus),
 );

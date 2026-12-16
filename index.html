@@ -7,8 +7,8 @@
     <meta name="description" content="Sign in to Mochipets and start your cozy pet adventure." />
     <link rel="icon" type="image/svg+xml" href="/grind/favicon.svg" />
     <title>Mochipets — Your cozy pet world</title>
-    <script type="module" crossorigin src="/grind/assets/index-ScxQr9Q_.js"></script>
-    <link rel="stylesheet" crossorigin href="/grind/assets/index-BKaEsxr1.css">
+    <script type="module" crossorigin src="/grind/assets/index-Ca4t-VgN.js"></script>
+    <link rel="stylesheet" crossorigin href="/grind/assets/index-k7iZKs8l.css">
   </head>
   <body>
     <p id="world-boss-announcement" class="world-boss-announcement" role="status" aria-live="polite" hidden>World Boss Mochi Devil appears! Fellow Mochipets, let's join the raid!</p>
@@ -409,6 +409,7 @@
                   <button class="admin-section-tab" id="admin-banned-tab" type="button" role="tab" aria-selected="false" aria-controls="admin-banned-panel" data-admin-section="banned">Banned <span id="banned-member-count" class="admin-section-count">0</span></button>
                   <button class="admin-section-tab" id="admin-shop-tab" type="button" role="tab" aria-selected="false" aria-controls="admin-shop-panel" data-admin-section="shop">Shop &amp; Items</button>
                   <button class="admin-section-tab" id="admin-points-tab" type="button" role="tab" aria-selected="false" aria-controls="admin-points-panel" data-admin-section="points">Points</button>
+                  <button class="admin-section-tab" id="admin-support-tab" type="button" role="tab" aria-selected="false" aria-controls="admin-support-panel" data-admin-section="support">Support</button>
                   <button class="admin-section-tab" id="admin-withdrawals-tab" type="button" role="tab" aria-selected="false" aria-controls="admin-withdrawals-panel" data-admin-section="withdrawals">Withdrawals <span id="pending-withdrawal-count" class="admin-section-count">0</span></button>
                   <button class="admin-section-tab" id="admin-world-boss-tab" type="button" role="tab" aria-selected="false" aria-controls="admin-world-boss-panel" data-admin-section="world-boss">World Boss</button>
                 </nav>
@@ -506,6 +507,27 @@
                     <p id="admin-points-history-status" class="status" role="status" aria-live="polite"></p>
                     <ul id="admin-points-history-list" class="points-history-list"></ul>
                   </section>
+                </section>
+                <section id="admin-support-panel" class="admin-section-panel" role="tabpanel" aria-labelledby="admin-support-tab" hidden>
+                  <div class="support-admin-layout">
+                    <section aria-labelledby="admin-support-conversations-title">
+                      <div class="support-admin-heading">
+                        <h4 id="admin-support-conversations-title">Conversations</h4>
+                        <button id="refresh-support-conversations" class="member-action member-action--points" type="button">Refresh</button>
+                      </div>
+                      <p id="admin-support-status" class="status" role="status" aria-live="polite"></p>
+                      <ul id="admin-support-conversations" class="support-conversations"></ul>
+                    </section>
+                    <section class="support-admin-thread" aria-labelledby="admin-support-thread-title">
+                      <h4 id="admin-support-thread-title">Select a conversation</h4>
+                      <ol id="admin-support-messages" class="support-messages" aria-live="polite"></ol>
+                      <form id="admin-support-reply-form" class="support-compose" hidden>
+                        <label class="sr-only" for="admin-support-reply">Reply to member</label>
+                        <textarea id="admin-support-reply" class="member-points-input" maxlength="2000" rows="3" placeholder="Write a reply…" required></textarea>
+                        <button id="admin-support-send" class="primary-button" type="submit">Send reply</button>
+                      </form>
+                    </section>
+                  </div>
                 </section>
                 <section id="admin-withdrawals-panel" class="admin-section-panel" role="tabpanel" aria-labelledby="admin-withdrawals-tab" hidden>
                   <p class="pet-section-note">Review GCash requests. Approving deducts the listed MochiPoints and slips; mark paid only after sending the GCash payment.</p>
@@ -610,6 +632,29 @@
           <ol id="world-boss-leaderboard" class="world-boss-leaderboard" aria-label="Top World Boss damage contributors"></ol>
         </section>
       </dialog>
+
+      <section id="support-chat" class="support-chat" hidden aria-label="Contact support">
+        <button id="support-chat-launcher" class="support-chat-launcher" type="button" aria-expanded="false" aria-controls="support-chat-panel">
+          <span aria-hidden="true">✉</span>
+          <span>Support</span>
+        </button>
+        <section id="support-chat-panel" class="support-chat-panel" aria-labelledby="support-chat-title" hidden>
+          <header class="support-chat-header">
+            <div>
+              <h2 id="support-chat-title">Contact support</h2>
+              <p>Send a message to the Mochipets team.</p>
+            </div>
+            <button id="support-chat-close" class="support-chat-close" type="button" aria-label="Close support chat">×</button>
+          </header>
+          <p id="support-chat-status" class="status" role="status" aria-live="polite"></p>
+          <ol id="support-chat-messages" class="support-messages" aria-live="polite"></ol>
+          <form id="support-chat-form" class="support-compose">
+            <label class="sr-only" for="support-chat-input">Your message</label>
+            <textarea id="support-chat-input" class="member-points-input" maxlength="2000" rows="3" placeholder="Type your message…" required></textarea>
+            <button id="support-chat-send" class="primary-button" type="submit">Send</button>
+          </form>
+        </section>
+      </section>
 
       <footer class="page-footer">
         <span>Made with <span class="footer-heart">♥</span> for pet lovers</span>

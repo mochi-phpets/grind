@@ -47,6 +47,8 @@ After both MochiPoints migrations, run `supabase/migrations/20261213214500_pet_s
 
 The Home dashboard shows each signed-in user's 50 most recent MochiPoints transactions, including gains and deductions with their recorded reason. Admins can inspect the 100 most recent transactions for all members or select one member in **Admin → Points**. This uses the existing `point_transactions` table; deploy the updated `account-admin` Edge Function to enable the admin view.
 
+Run `supabase/migrations/20261216260000_support_chat.sql` to create private, saved support conversations and messages. Then redeploy `account-admin` from this repository. Approved members can open the floating **Support** chat to message the team; admins can read and reply from **Admin → Support**. Conversations refresh automatically while either chat view is open.
+
 After the withdrawal migration is applied, run `supabase/migrations/20261214190100_admin_withdrawal_testing.sql`. This enables approved admin accounts to use the Withdraw tab and Shop slip bundles, and permits admins to approve their own test withdrawals. Slip bundles remain priced at 3 Referral Coins for one slip or 5 coins for two.
 
 Run `supabase/migrations/20261215130000_shop_items.sql` after the withdrawal migrations, then redeploy `account-admin`. This adds an Other Shop Items manager to Admin tools; admins select existing Mochipets inventory item types, set their price and stock, and active listings appear below the pets in the member Shop. Purchases are added to the matching inventory item type. Withdrawal Slips remain purchasable with Referral Coins and are also added to Inventory.

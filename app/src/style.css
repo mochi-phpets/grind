@@ -2048,6 +2048,233 @@ body.has-world-boss-victory .page {
   background: #fff;
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.support-chat[hidden],
+.support-chat-panel[hidden],
+.support-compose[hidden] {
+  display: none;
+}
+
+.support-chat {
+  position: fixed;
+  z-index: 20;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  display: grid;
+  justify-items: end;
+  gap: 10px;
+}
+
+.support-chat-launcher {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  gap: 9px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #8b5bd5, #e26d9c);
+  box-shadow: 0 8px 24px rgb(75 44 108 / 26%);
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 800;
+}
+
+.support-chat-panel {
+  display: grid;
+  grid-template-rows: auto auto minmax(160px, 1fr) auto;
+  width: min(390px, calc(100vw - 28px));
+  height: min(560px, calc(100dvh - 100px));
+  padding: 14px;
+  border: 1px solid #e8d9ef;
+  border-radius: 18px;
+  background: #fffafc;
+  box-shadow: 0 18px 54px rgb(48 28 54 / 26%);
+  color: var(--ink);
+}
+
+.support-chat-header,
+.support-admin-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.support-chat-header h2,
+.support-chat-header p,
+.support-admin-heading h4 {
+  margin: 0;
+}
+
+.support-chat-header h2 {
+  font-size: 1rem;
+}
+
+.support-chat-header p {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.support-chat-close {
+  width: 32px;
+  height: 32px;
+  border: 1px solid #eee1da;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 1.25rem;
+}
+
+.support-messages {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: 9px;
+  overflow-y: auto;
+  margin: 8px 0;
+  padding: 8px 2px;
+  list-style: none;
+}
+
+.support-message {
+  display: grid;
+  max-width: 90%;
+  gap: 3px;
+  align-self: flex-start;
+  padding: 9px 11px;
+  border: 1px solid #eadcf0;
+  border-radius: 13px 13px 13px 3px;
+  background: #f5eef9;
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+.support-message--user {
+  align-self: flex-end;
+  border-color: #f0d7e3;
+  border-radius: 13px 13px 3px 13px;
+  background: #fff0f5;
+}
+
+.support-message strong {
+  color: #624178;
+  font-size: 0.7rem;
+}
+
+.support-message p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.support-message time,
+.support-conversation-button time {
+  color: var(--muted);
+  font-size: 0.65rem;
+}
+
+.support-messages-empty {
+  margin: auto;
+  padding: 12px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  text-align: center;
+}
+
+.support-compose {
+  display: grid;
+  gap: 8px;
+}
+
+.support-compose textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.support-compose button {
+  justify-self: end;
+}
+
+.support-admin-layout {
+  display: grid;
+  grid-template-columns: minmax(210px, 0.8fr) minmax(0, 1.2fr);
+  gap: 18px;
+}
+
+.support-admin-heading {
+  align-items: center;
+}
+
+.support-conversations {
+  display: grid;
+  max-height: 560px;
+  gap: 7px;
+  overflow-y: auto;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.support-conversation-button {
+  display: grid;
+  width: 100%;
+  gap: 3px;
+  padding: 10px;
+  border: 1px solid #eee1da;
+  border-radius: 11px;
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+}
+
+.support-conversation-button.is-selected {
+  border-color: #b487d1;
+  background: #fbf5ff;
+}
+
+.support-conversation-button strong,
+.support-conversation-email,
+.support-conversation-preview {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.support-conversation-email,
+.support-conversation-preview {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.support-admin-thread {
+  display: grid;
+  min-width: 0;
+  grid-template-rows: auto minmax(180px, 1fr) auto;
+}
+
+.support-admin-thread h4 {
+  margin: 0;
+}
+
+.support-admin-thread .support-messages {
+  max-height: 560px;
+  min-height: 240px;
+}
+
 .points-history-section {
   display: grid;
   gap: 10px;
@@ -2528,6 +2755,28 @@ body.has-world-boss-victory .page {
 
   body.has-world-boss-victory .page {
     padding-top: 160px;
+  }
+
+  .support-chat {
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+
+  .support-chat-panel {
+    height: min(560px, calc(100dvh - 92px));
+  }
+
+  .support-admin-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .support-conversations {
+    max-height: 240px;
+  }
+
+  .support-admin-thread .support-messages {
+    min-height: 180px;
+    max-height: 360px;
   }
 
   .auth-panel,

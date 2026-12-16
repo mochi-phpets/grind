@@ -443,10 +443,73 @@ Deno.serve(async (request) => {
       action === "use_mochi_bun" ||
       action === "buy_withdrawal_slips" ||
       action === "create_withdrawal_request" ||
-      action === "withdrawal_list"
+      action === "withdrawal_list" ||
+      action === "support_get" ||
+      action === "support_send"
     ) {
       const user = await requireApprovedUser(request);
       if ("error" in user) return respond(403, { error: user.error }, origin);
+
+      if (action === "support_get") {
+        const { data: conversation, error: conversationError } = await adminClient
+          .from("support_conversations")
+          .select("id, status, updated_at")
+          .eq("profile_id", user.userId)
+          .maybeSingle();
+        if (conversationError) {
+          console.error("Support conversation lookup failed", conversationError.code);
+          return respond(500, { error: "Could not load your support conversation." }, origin);
+        }
+        if (!conversation) return respond(200, { conversation: null, messages: [] }, origin);
+
+        const { data: messages, error: messagesError } = await adminClient
+          .from("support_messages")
+          .select("id, sender_role, message, created_at")
+          .eq("conversation_id", conversation.id)
+          .order("created_at", { ascending: true })
+          .limit(200);
+        if (messagesError) {
+          console.error("Support messages lookup failed", messagesError.code);
+          return respond(500, { error: "Could not load your support messages." }, origin);
+        }
+        return respond(200, { conversation, messages: messages ?? [] }, origin);
+      }
+
+      if (action === "support_send") {
+        const message = typeof input.message === "string" ? input.message.trim() : "";
+        if (!message || message.length > 2000) {
+          return respond(400, { error: "Messages must be between 1 and 2,000 characters." }, origin);
+        }
+
+        const { data: conversation, error: conversationError } = await adminClient
+          .from("support_conversations")
+          .upsert(
+            { profile_id: user.userId, status: "open", updated_at: new Date().toISOString() },
+            { onConflict: "profile_id" },
+          )
+          .select("id")
+          .single();
+        if (conversationError || !conversation) {
+          console.error("Support conversation create failed", conversationError?.code);
+          return respond(500, { error: "Could not start your support conversation." }, origin);
+        }
+
+        const { data: savedMessage, error: messageError } = await adminClient
+          .from("support_messages")
+          .insert({
+            conversation_id: conversation.id,
+            sender_id: user.userId,
+            sender_role: "user",
+            message,
+          })
+          .select("id, sender_role, message, created_at")
+          .single();
+        if (messageError || !savedMessage) {
+          console.error("Support message save failed", messageError?.code);
+          return respond(500, { error: "Could not send your support message." }, origin);
+        }
+        return respond(200, { conversationId: conversation.id, message: savedMessage }, origin);
+      }
 
       if (action === "allocate_pet_stat") {
         const ownedPetId = input.ownedPetId;
@@ -1074,6 +1137,138 @@ Deno.serve(async (request) => {
     const authorization = await requireAdmin(request);
     if ("error" in authorization) {
       return respond(403, { error: authorization.error }, origin);
+    }
+
+    if (action === "support_admin_list") {
+      const { data: conversations, error: conversationsError } = await adminClient
+        .from("support_conversations")
+        .select("id, profile_id, status, created_at, updated_at")
+        .order("updated_at", { ascending: false })
+        .limit(250);
+      if (conversationsError) {
+        console.error("Admin support conversation list failed", conversationsError.code);
+        return respond(500, { error: "Could not load support conversations." }, origin);
+      }
+
+      const conversationIds = (conversations ?? []).map((conversation) => conversation.id);
+      const profileIds = [...new Set((conversations ?? []).map((conversation) => conversation.profile_id))];
+      const [profilesResult, messagesResult] = await Promise.all([
+        profileIds.length
+          ? adminClient.from("profiles").select("id, email, nickname").in("id", profileIds)
+          : Promise.resolve({ data: [], error: null }),
+        conversationIds.length
+          ? adminClient
+            .from("support_messages")
+            .select("conversation_id, sender_role, message, created_at")
+            .in("conversation_id", conversationIds)
+            .order("created_at", { ascending: false })
+            .limit(1000)
+          : Promise.resolve({ data: [], error: null }),
+      ]);
+      if (profilesResult.error) {
+        console.error("Support account lookup failed", profilesResult.error.code);
+        return respond(500, { error: "Could not load support account details." }, origin);
+      }
+      if (messagesResult.error) {
+        console.error("Support latest message lookup failed", messagesResult.error.code);
+        return respond(500, { error: "Could not load recent support messages." }, origin);
+      }
+
+      const profileById = new Map((profilesResult.data ?? []).map((profile) => [profile.id, profile]));
+      const latestMessageByConversation = new Map();
+      for (const message of messagesResult.data ?? []) {
+        if (!latestMessageByConversation.has(message.conversation_id)) {
+          latestMessageByConversation.set(message.conversation_id, message);
+        }
+      }
+      return respond(200, {
+        conversations: (conversations ?? []).map((conversation) => ({
+          ...conversation,
+          member: profileById.get(conversation.profile_id) ?? null,
+          latestMessage: latestMessageByConversation.get(conversation.id) ?? null,
+        })),
+      }, origin);
+    }
+
+    if (action === "support_admin_thread") {
+      const conversationId = typeof input.conversationId === "string" ? input.conversationId : "";
+      if (!isUuid(conversationId)) {
+        return respond(400, { error: "Choose a support conversation." }, origin);
+      }
+      const { data: conversation, error: conversationError } = await adminClient
+        .from("support_conversations")
+        .select("id, profile_id, status")
+        .eq("id", conversationId)
+        .maybeSingle();
+      if (conversationError) {
+        console.error("Admin support thread lookup failed", conversationError.code);
+        return respond(500, { error: "Could not load that support conversation." }, origin);
+      }
+      if (!conversation) return respond(404, { error: "Support conversation not found." }, origin);
+
+      const [profileResult, messagesResult] = await Promise.all([
+        adminClient
+          .from("profiles")
+          .select("id, email, nickname")
+          .eq("id", conversation.profile_id)
+          .maybeSingle(),
+        adminClient
+          .from("support_messages")
+          .select("id, sender_id, sender_role, message, created_at")
+          .eq("conversation_id", conversationId)
+          .order("created_at", { ascending: true })
+          .limit(200),
+      ]);
+      if (profileResult.error) {
+        console.error("Support member lookup failed", profileResult.error.code);
+        return respond(500, { error: "Could not load the member for this conversation." }, origin);
+      }
+      if (messagesResult.error) {
+        console.error("Support thread messages lookup failed", messagesResult.error.code);
+        return respond(500, { error: "Could not load support messages." }, origin);
+      }
+      return respond(200, {
+        conversation,
+        member: profileResult.data,
+        messages: messagesResult.data ?? [],
+      }, origin);
+    }
+
+    if (action === "support_admin_reply") {
+      const conversationId = typeof input.conversationId === "string" ? input.conversationId : "";
+      const message = typeof input.message === "string" ? input.message.trim() : "";
+      if (!isUuid(conversationId)) {
+        return respond(400, { error: "Choose a support conversation." }, origin);
+      }
+      if (!message || message.length > 2000) {
+        return respond(400, { error: "Replies must be between 1 and 2,000 characters." }, origin);
+      }
+      const { data: conversation, error: conversationError } = await adminClient
+        .from("support_conversations")
+        .select("id")
+        .eq("id", conversationId)
+        .maybeSingle();
+      if (conversationError) {
+        console.error("Support reply conversation lookup failed", conversationError.code);
+        return respond(500, { error: "Could not load that support conversation." }, origin);
+      }
+      if (!conversation) return respond(404, { error: "Support conversation not found." }, origin);
+
+      const { data: savedMessage, error: messageError } = await adminClient
+        .from("support_messages")
+        .insert({
+          conversation_id: conversationId,
+          sender_id: authorization.adminId,
+          sender_role: "admin",
+          message,
+        })
+        .select("id, sender_role, message, created_at")
+        .single();
+      if (messageError || !savedMessage) {
+        console.error("Support reply save failed", messageError?.code);
+        return respond(500, { error: "Could not send the support reply." }, origin);
+      }
+      return respond(200, { message: savedMessage }, origin);
     }
 
     if (action === "point_history_list") {
